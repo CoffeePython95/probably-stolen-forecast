@@ -297,6 +297,44 @@ internal static class WaterScannerForecast
         long beforeTotal = Total(before);
         long afterTotal = Total(after);
 
+        // If nothing changed overnight, keep the vanilla readout untouched.
+        bool anyChange = false;
+        foreach (KeyValuePair<string, long> pair in before)
+        {
+            long a;
+            after.TryGetValue(pair.Key, out a);
+            if (a != pair.Value)
+            {
+                anyChange = true;
+                break;
+            }
+        }
+
+        if (!anyChange)
+        {
+            return;
+        }
+
+        long removedUl = 0;
+        foreach (KeyValuePair<string, long> pair in before)
+        {
+            if (pair.Key == "water")
+            {
+                continue;
+            }
+
+            long a;
+            after.TryGetValue(pair.Key, out a);
+            if (a < pair.Value)
+            {
+                removedUl += pair.Value - a;
+            }
+        }
+
+        double beforeWaterPct = beforeTotal > 0 ? (double)before["water"] * 100.0 / beforeTotal : 0.0;
+        double afterWaterPct = afterTotal > 0 ? (double)after["water"] * 100.0 / afterTotal : 0.0;
+        double waterGrowth = afterWaterPct - beforeWaterPct;
+
         ui.contaminantTMP.text = "";
         foreach (Liquid liquid in Liquid.Liquids)
         {
@@ -316,22 +354,25 @@ internal static class WaterScannerForecast
             bool volumeChanged = afterAmount != beforeAmount;
             bool pctChanged = Math.Abs(afterPct - beforePct) > 0.0005;
 
-            string volumeText = WaterScannerUIManager.FormatAmount((int)beforeAmount);
-            if (volumeChanged)
-            {
-                string volumeColor = DirectionColor(machine, liquid.identifier, beforeAmount, afterAmount);
-                volumeText += " -> " + Colorize(WaterScannerUIManager.FormatAmount((int)afterAmount), volumeColor);
-            }
+            string beforeVolume = WaterScannerUIManager.FormatAmount((int)beforeAmount);
+            ui.contaminantTMP.text += liquid.displayName + ": " + beforeVolume + " (" + beforePct.ToString("F2") + "%)\n";
 
-            string pctText = beforePct.ToString("F2") + "%";
-            if (pctChanged)
-            {
-                string pctColor = DirectionColor(machine, liquid.identifier, beforePct, afterPct);
-                pctText += " -> " + Colorize(afterPct.ToString("F2") + "%", pctColor);
-            }
+            string indent = new string(' ', liquid.displayName.Length + 2);
+            string afterVolume = WaterScannerUIManager.FormatAmount((int)afterAmount);
+            string afterVolumeText = volumeChanged
+                ? Colorize(afterVolume, DirectionColor(machine, liquid.identifier, beforeAmount, afterAmount))
+                : afterVolume;
+            string afterPctText = pctChanged
+                ? Colorize(afterPct.ToString("F2") + "%", DirectionColor(machine, liquid.identifier, beforePct, afterPct))
+                : afterPct.ToString("F2") + "%";
 
-            ui.contaminantTMP.text += liquid.displayName + ": " + volumeText + " (" + pctText + ")\n";
+            ui.contaminantTMP.text += indent + afterVolumeText + " (" + afterPctText + ")\n";
         }
+
+        string removedText = WaterScannerUIManager.FormatAmount((int)removedUl);
+        string waterGrowthText = (waterGrowth >= 0 ? "+" : "") + waterGrowth.ToString("F2") + "%";
+        ui.contaminantTMP.text += "\nSummary: removes " + removedText + " of contaminants\n";
+        ui.contaminantTMP.text += "         water content " + waterGrowthText + "\n";
     }
 
     private static string Colorize(string text, string hex)
