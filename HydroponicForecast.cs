@@ -244,6 +244,7 @@ internal static class HydroponicForecast
                 isFeatureMatch = true
             };
             feature.SetPreExposedValueMod(0);
+            feature.SetPublicHidden(true);
             seed.AddItemFeature(feature);
         }
 
@@ -256,6 +257,24 @@ internal static class HydroponicForecast
         {
             seed.RemoveItemFeatureByID(SeedForecastFeatureId);
         }
+    }
+
+    /// <summary>Renders the seed [forecast] line in the tooltip, without a label prefix.</summary>
+    internal static void RenderSeedTag(RichTextBuilder builder, GameItem item)
+    {
+        if (item == null || !Settings.HydroponicForecast)
+        {
+            return;
+        }
+
+        ItemFeature feature = item.FindItemFeatureByID(SeedForecastFeatureId);
+        if (feature == null)
+        {
+            return;
+        }
+
+        builder.AddLine(" ", ignoreEmpty: true);
+        builder.AddLine(feature.GetBaseCurrentDisplay(), ignoreEmpty: true, RenderHandler.ColorPalette.LightYellow);
     }
 
     /// <summary>Re-syncs every seed forecast tag, e.g. after a night, a load or a settings change.</summary>

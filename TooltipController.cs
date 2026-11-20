@@ -24,6 +24,12 @@ internal static class TooltipController
         if (Settings.HydroponicForecast)
         {
             Safe(builder, item, HydroponicForecast.Render, "hydroponic");
+            Safe(builder, item, HydroponicForecast.RenderSeedTag, "hydroponic seed tag");
+        }
+
+        if (Settings.FridgeForecast)
+        {
+            Safe(builder, item, FridgeForecast.Render, "fridge tag");
         }
 
         if (Settings.WaterTesting)

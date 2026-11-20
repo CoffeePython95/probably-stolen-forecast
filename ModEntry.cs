@@ -66,9 +66,11 @@ public sealed class ModEntry : IMod
     {
         // The night cycle has advanced growth progress, so refresh the
         // "Harvest in N nights" tags on growing seeds, and re-evaluate which
-        // furnace inputs will be consumed next.
+        // furnace inputs will be consumed next. Items chilled/frozen during the
+        // night no longer need their [forecast] tag, so reconcile fridges too.
         HydroponicForecast.RefreshAllSeedTags();
         FurnaceForecast.RefreshAllFurnaces();
+        FridgeForecast.ReconcileAll();
     }
 
     private static void OnConfigApplied(string modId)

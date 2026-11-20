@@ -7,6 +7,9 @@ namespace ProductionForecast;
 /// Adds a [forecast] item feature to anything placed in a fridge, and removes it
 /// when the item is taken out. The feature shows which tag ([chilled]/[frozen]/
 /// [ice cold]) and value change the item will receive at the end of the night.
+///
+/// The feature is hidden from the generic label renderer and drawn by
+/// <see cref="Render"/> instead, so it does not get the "[Label]" prefix.
 /// </summary>
 internal static class FridgeForecast
 {
@@ -21,6 +24,12 @@ internal static class FridgeForecast
     private const int ChilledBonus = 20;
     private const int FrozenBonus = 25;
     private const int IceColdBonus = 25;
+
+    private struct ForecastInfo
+    {
+        public string Text;
+        public string FeatureId;
+    }
 
     /// <summary>Called from a Harmony postfix every time a fridge is created.</summary>
     internal static void Attach(GameItem fridge)
@@ -58,10 +67,22 @@ internal static class FridgeForecast
             return;
         }
 
-        string text = ForecastText(item, inFreezeZone);
+        ForecastInfo info = ForecastFor(item, inFreezeZone);
         ItemFeature feature = item.FindItemFeatureByID(ForecastFeatureId);
 
-        if (string.IsNullOrEmpty(text))
+        if (string.IsNullOrEmpty(info.Text))
+        {
+            if (feature != null)
+            {
+                Remove(item);
+            }
+
+            return;
+        }
+
+        // If the item already carries the tag the forecast predicts, the
+        // forecast is redundant — drop it.
+        if (!string.IsNullOrEmpty(info.FeatureId) && item.FindItemFeatureByID(info.FeatureId) != null)
         {
             if (feature != null)
             {
@@ -82,10 +103,11 @@ internal static class FridgeForecast
                 isFeatureMatch = true
             };
             feature.SetPreExposedValueMod(0);
+            feature.SetPublicHidden(true);
             item.AddItemFeature(feature);
         }
 
-        string display = "[Forecast] " + text;
+        string display = "[Forecast] " + info.Text;
         feature.SetPublicDisplay(display);
         feature.SetActualDisplay(display);
     }
@@ -99,39 +121,60 @@ internal static class FridgeForecast
         }
     }
 
-    /// <summary>
-    /// Returns the human-readable forecast ("Chilled (+20%)") for an item inside
-    /// a fridge zone, or null when the fridge would not add a feature to it.
-    /// </summary>
-    internal static string ForecastText(GameItem item, bool inFreezeZone)
+    /// <summary>Renders the [forecast] line in the tooltip, without a label prefix.</summary>
+    internal static void Render(RichTextBuilder builder, GameItem item)
     {
+        if (item == null || !Settings.FridgeForecast)
+        {
+            return;
+        }
+
+        ItemFeature feature = item.FindItemFeatureByID(ForecastFeatureId);
+        if (feature == null)
+        {
+            return;
+        }
+
+        builder.AddLine(" ", ignoreEmpty: true);
+        builder.AddLine(feature.GetBaseCurrentDisplay(), ignoreEmpty: true, RenderHandler.ColorPalette.LightYellow);
+    }
+
+    /// <summary>Returns the forecast (text + predicted feature id) for an item in a fridge zone.</summary>
+    private static ForecastInfo ForecastFor(GameItem item, bool inFreezeZone)
+    {
+        ForecastInfo info = default;
         if (item == null)
         {
-            return null;
+            return info;
         }
 
         // Spirit (nudka): chilled in the chill zone, ice cold in the freeze zone.
         if (MachineFridge.IsSpirit(item))
         {
             return inFreezeZone
-                ? Format("Ice Cold", IceColdBonus)
-                : Format("Chilled", ChilledBonus);
+                ? Make(Format("Ice Cold", IceColdBonus), "iceCold")
+                : Make(Format("Chilled", ChilledBonus), "chilled");
         }
 
         // Only ice cream freezes, and only in the freeze zone.
         if (MachineFridge.IsFreezable(item))
         {
-            return inFreezeZone ? Format("Frozen", FrozenBonus) : null;
+            return inFreezeZone ? Make(Format("Frozen", FrozenBonus), "frozen") : info;
         }
 
         // Beverages / water rations / premium water get chilled in either zone.
         if (MachineFridge.IsChillable(item))
         {
-            return Format("Chilled", ChilledBonus);
+            return Make(Format("Chilled", ChilledBonus), "chilled");
         }
 
         // Plain liquid containers are only cooled (temperature), no tag is added.
-        return null;
+        return info;
+    }
+
+    private static ForecastInfo Make(string text, string featureId)
+    {
+        return new ForecastInfo { Text = text, FeatureId = featureId };
     }
 
     private static string Format(string tag, int bonus)
