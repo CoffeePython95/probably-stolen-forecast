@@ -313,16 +313,24 @@ internal static class WaterScannerForecast
             double beforePct = beforeTotal > 0 ? (double)beforeAmount * 100.0 / beforeTotal : 0.0;
             double afterPct = afterTotal > 0 ? (double)afterAmount * 100.0 / afterTotal : 0.0;
 
-            string volumeColor = DirectionColor(machine, liquid.identifier, beforeAmount, afterAmount);
-            string pctColor = DirectionColor(machine, liquid.identifier, beforePct, afterPct);
+            bool volumeChanged = afterAmount != beforeAmount;
+            bool pctChanged = Math.Abs(afterPct - beforePct) > 0.0005;
 
-            ui.contaminantTMP.text += liquid.displayName + ": "
-                + WaterScannerUIManager.FormatAmount((int)beforeAmount)
-                + " (" + beforePct.ToString("F2") + "%)"
-                + " -> "
-                + Colorize(WaterScannerUIManager.FormatAmount((int)afterAmount), volumeColor)
-                + " (" + Colorize(afterPct.ToString("F2") + "%", pctColor) + ")"
-                + "\n";
+            string volumeText = WaterScannerUIManager.FormatAmount((int)beforeAmount);
+            if (volumeChanged)
+            {
+                string volumeColor = DirectionColor(machine, liquid.identifier, beforeAmount, afterAmount);
+                volumeText += " -> " + Colorize(WaterScannerUIManager.FormatAmount((int)afterAmount), volumeColor);
+            }
+
+            string pctText = beforePct.ToString("F2") + "%";
+            if (pctChanged)
+            {
+                string pctColor = DirectionColor(machine, liquid.identifier, beforePct, afterPct);
+                pctText += " -> " + Colorize(afterPct.ToString("F2") + "%", pctColor);
+            }
+
+            ui.contaminantTMP.text += liquid.displayName + ": " + volumeText + " (" + pctText + ")\n";
         }
     }
 
@@ -337,24 +345,21 @@ internal static class WaterScannerForecast
     }
 
     /// <summary>
-    /// Returns the colour for a value's change direction. For a purifier only
-    /// the water content is judged (increase = good); for a hydroponic,
-    /// water/mineral increase and pollutant decrease are good.
+    /// Returns the colour for a value's change direction (only called when the
+    /// value actually changed). For a hydroponic, water/mineral increase and
+    /// pollutant decrease are good; for a purifier, only water increase is good.
     /// </summary>
     private static string DirectionColor(GameItem machine, string id, double before, double after)
     {
         if (IsHydroponic(machine))
         {
             bool waterOrMineral = id == "water" || id == "mineral";
-            bool good = waterOrMineral ? after >= before : after <= before;
+            bool good = waterOrMineral ? after > before : after < before;
             return good ? GreenHex : RedHex;
         }
 
-        if (id == "water")
-        {
-            return after >= before ? GreenHex : RedHex;
-        }
-
-        return null;
+        // Purifier: only water content increase is good (green); every other
+        // change, including contaminant removal, is red.
+        return id == "water" && after > before ? GreenHex : RedHex;
     }
 }
