@@ -71,12 +71,9 @@ internal static class HydroponicForecast
         if (canGrow)
         {
             int after = Mathf.Min(current + speed, required);
-            int nightsLeft = required > after
-                ? Mathf.CeilToInt((float)(required - current) / Mathf.Max(1, speed))
-                : 0;
 
             builder.AddLine(
-                "Progress: " + current + "/" + required + " → " + after + "/" + required + " (" + ProgressNote(after, required, nightsLeft) + ")",
+                "Progress: " + current + "/" + required + " -> " + after + "/" + required,
                 ignoreEmpty: true,
                 RenderHandler.ColorPalette.LightGreen);
         }
@@ -114,19 +111,24 @@ internal static class HydroponicForecast
                 : mineralNow;
 
             builder.AddLine(
-                "Water: " + waterMlNow + " ml → " + waterMlAfter + " ml (uses " + waterUseMl + " ml/night)",
+                "Water: " + waterMlNow + " mL -> " + waterMlAfter + " mL",
                 ignoreEmpty: true,
                 RenderHandler.ColorPalette.LightCyan);
 
-            builder.AddLine(
-                "Water purity: " + Percent(purityNow) + " → " + Percent(purityAfter),
-                ignoreEmpty: true,
-                RenderHandler.ColorPalette.LightCyan);
+            int nutrimentLevel = HydroponicHelper.GetNutrimentLevel(seed);
+            int nutrimentRange = HydroponicHelper.GetNutrimentRange(seed);
+            if (mineralNow < nutrimentLevel - nutrimentRange)
+            {
+                builder.AddLine(
+                    "Water purity: " + Percent(purityNow) + " -> " + Percent(purityAfter),
+                    ignoreEmpty: true,
+                    RenderHandler.ColorPalette.LightCyan);
+            }
 
             if (Settings.WaterTesting && mineralParts > 0)
             {
                 builder.AddLine(
-                    "Mineral (of water only): " + Percent(mineralNow) + " → " + Percent(mineralAfter),
+                    "Mineral (of water only): " + Percent(mineralNow) + " -> " + Percent(mineralAfter),
                     ignoreEmpty: true,
                     RenderHandler.ColorPalette.LightYellow);
             }
@@ -149,19 +151,19 @@ internal static class HydroponicForecast
         int basePower)
     {
         builder.AddLine(
-            "Quality +" + quality + "% → +" + adjustedQuality + "% harvest (next +1% at +" + ((adjustedQuality + 1) * qualityRatio) + "%)",
+            "Quality +" + quality + "% -> +" + adjustedQuality + "% harvest (next +1% at +" + ((adjustedQuality + 1) * qualityRatio) + "%)",
             ignoreEmpty: true,
             RenderHandler.ColorPalette.LightCyan);
 
         int nextSpeedAt = NextSpeedThreshold(baseSpeed, speed, perfRatio);
         builder.AddLine(
-            "Performance +" + perf + "% → " + speed + "/night (next +1 at +" + nextSpeedAt + "%)",
+            "Performance +" + perf + "% -> " + speed + "/night (next +1 at +" + nextSpeedAt + "%)",
             ignoreEmpty: true,
             RenderHandler.ColorPalette.LightCyan);
 
         int nextPowerAt = Mathf.CeilToInt(100f / Mathf.Max(1, basePower));
         builder.AddLine(
-            "Efficiency +" + powerBonus + "% → " + powerUsage + " power (base " + basePower + "; -1 power at +" + nextPowerAt + "%)",
+            "Efficiency +" + powerBonus + "% -> " + powerUsage + " power (base " + basePower + "; -1 power at +" + nextPowerAt + "%)",
             ignoreEmpty: true,
             RenderHandler.ColorPalette.LightCyan);
     }
@@ -169,16 +171,6 @@ internal static class HydroponicForecast
     private static int adjustedQuality(int quality, int qualityRatio)
     {
         return qualityRatio > 0 ? quality / qualityRatio : 0;
-    }
-
-    private static string ProgressNote(int after, int required, int nightsLeft)
-    {
-        if (after >= required)
-        {
-            return "harvest tonight";
-        }
-
-        return nightsLeft + " night" + (nightsLeft == 1 ? "" : "s") + " left";
     }
 
     private static int NextSpeedThreshold(int baseSpeed, int currentSpeed, int perfRatio)
