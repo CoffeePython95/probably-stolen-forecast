@@ -1,0 +1,46 @@
+using System;
+
+namespace ProductionForecast;
+
+/// <summary>
+/// Dispatches tooltip additions from the game's ModHook.OnCreateTooltipLate
+/// event. Each forecast renderer is guarded so a failure in one never breaks the
+/// others or the vanilla tooltip.
+/// </summary>
+internal static class TooltipController
+{
+    internal static void OnTooltipLate(RichTextBuilder builder, GameItem item)
+    {
+        if (!ModEntry.Enabled || builder == null || item == null)
+        {
+            return;
+        }
+
+        if (Settings.FurnaceForecast)
+        {
+            Safe(builder, item, FurnaceForecast.Render, "furnace");
+        }
+
+        if (Settings.HydroponicForecast)
+        {
+            Safe(builder, item, HydroponicForecast.Render, "hydroponic");
+        }
+
+        if (Settings.WaterTesting)
+        {
+            Safe(builder, item, WaterForecast.Render, "water");
+        }
+    }
+
+    private static void Safe(RichTextBuilder builder, GameItem item, Action<RichTextBuilder, GameItem> render, string name)
+    {
+        try
+        {
+            render(builder, item);
+        }
+        catch (Exception ex)
+        {
+            ModEntry.Log.Warning("Could not render " + name + " forecast for '" + (item?.identifier ?? "?") + "': " + ex);
+        }
+    }
+}
