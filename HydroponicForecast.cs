@@ -10,6 +10,10 @@ namespace ProductionForecast;
 /// </summary>
 internal static class HydroponicForecast
 {
+    internal const string SeedForecastFeatureId = "forecast_grow";
+
+    private const string SeedForecastCategory = "forecast_grow";
+
     internal static void Render(RichTextBuilder builder, GameItem hydro)
     {
         if (hydro == null || !hydro.identifier.Equals("hydroponic"))
@@ -191,5 +195,148 @@ internal static class HydroponicForecast
     private static string Percent(int basisPoints)
     {
         return (basisPoints / 100.0).ToString("F2") + "%";
+    }
+
+    // -----------------------------------------------------------------------
+    // [forecast] tag on the growing seed, mirroring the fridge forecast tag.
+    // -----------------------------------------------------------------------
+
+    /// <summary>Called from a Harmony postfix every time a hydroponic is created.</summary>
+    internal static void Attach(GameItem hydro)
+    {
+        if (hydro == null || !hydro.IsTag("HYDROPONIC_MACHINE_TAG"))
+        {
+            return;
+        }
+
+        GameSlotInventory input = MachineHydroponic.GetInputSlot(hydro);
+        if (input == null)
+        {
+            return;
+        }
+
+        input.onSlotAddItemEndFunc = (Action<GameItem, GameInventory, SlotMarker>)Delegate.Combine(
+            input.onSlotAddItemEndFunc,
+            (Action<GameItem, GameInventory, SlotMarker>)((GameItem item, GameInventory inv, SlotMarker slot) => ApplySeedTag(item)));
+
+        input.onSlotRemoveItemEndFunc = (Action<GameItem, GameInventory, SlotMarker>)Delegate.Combine(
+            input.onSlotRemoveItemEndFunc,
+            (Action<GameItem, GameInventory, SlotMarker>)((GameItem item, GameInventory inv, SlotMarker slot) => RemoveSeedTag(item)));
+    }
+
+    /// <summary>Adds or refreshes the [forecast] tag on a seed inside a hydroponic.</summary>
+    internal static void ApplySeedTag(GameItem seed)
+    {
+        if (seed == null || !seed.IsTag("SEED_ITEM_TAG") || !Settings.HydroponicForecast)
+        {
+            return;
+        }
+
+        ItemFeature feature = seed.FindItemFeatureByID(SeedForecastFeatureId);
+        if (feature == null)
+        {
+            feature = new ItemFeature(ItemFeature.FeatureType.Normale)
+            {
+                identifier = SeedForecastFeatureId,
+                category = SeedForecastCategory,
+                valueStage = ItemFeature.ValueStage.Innate,
+                isExposable = false,
+                isFeatureMatch = true
+            };
+            feature.SetPreExposedValueMod(0);
+            seed.AddItemFeature(feature);
+        }
+
+        RefreshSeedTag(seed, feature);
+    }
+
+    internal static void RemoveSeedTag(GameItem seed)
+    {
+        if (seed != null)
+        {
+            seed.RemoveItemFeatureByID(SeedForecastFeatureId);
+        }
+    }
+
+    /// <summary>Re-syncs every seed forecast tag, e.g. after a night, a load or a settings change.</summary>
+    internal static void RefreshAllSeedTags()
+    {
+        if (!PlayerStore.HasInstance)
+        {
+            return;
+        }
+
+        try
+        {
+            bool enabled = Settings.HydroponicForecast;
+            foreach (GameItem item in PlayerStore.Instance.FindAllItem())
+            {
+                if (!item.IsTag("SEED_ITEM_TAG"))
+                {
+                    continue;
+                }
+
+                bool insideMachine = FindHydroponic(item) != null;
+                ItemFeature feature = item.FindItemFeatureByID(SeedForecastFeatureId);
+
+                if (enabled && insideMachine)
+                {
+                    ApplySeedTag(item);
+                }
+                else if (feature != null)
+                {
+                    RemoveSeedTag(item);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            ModEntry.Log.Warning("Seed forecast refresh failed: " + ex);
+        }
+    }
+
+    private static void RefreshSeedTag(GameItem seed, ItemFeature feature)
+    {
+        string display = "[Forecast] " + SeedForecastText(seed);
+        feature.SetPublicDisplay(display);
+        feature.SetActualDisplay(display);
+    }
+
+    private static string SeedForecastText(GameItem seed)
+    {
+        int required = HydroponicHelper.GetRequiredProgress(seed);
+        int current = seed.IsTag("GROWING_PROGRESS") ? seed.GetTagReadonly("GROWING_PROGRESS").GetInt() : 0;
+        int remaining = required - current;
+
+        if (remaining <= 0)
+        {
+            return "Ready to harvest";
+        }
+
+        GameItem hydro = FindHydroponic(seed);
+        int speed = hydro != null ? hydro.GetTagReadonly("CURRENT_PROCESSING_SPEED_TAG").GetInt() : MachineHydroponic.BASE_PROCESSING_SPEED;
+        if (speed <= 0)
+        {
+            speed = 1;
+        }
+
+        int nights = Mathf.CeilToInt((float)remaining / speed);
+        return "Harvest in " + nights + " night" + (nights == 1 ? "" : "s");
+    }
+
+    private static GameItem FindHydroponic(GameItem seed)
+    {
+        GameItem parent = seed?.parentInventory?.GetParentItem();
+        while (parent != null)
+        {
+            if (parent.IsTag("HYDROPONIC_MACHINE_TAG"))
+            {
+                return parent;
+            }
+
+            parent = parent.parentInventory?.GetParentItem();
+        }
+
+        return null;
     }
 }

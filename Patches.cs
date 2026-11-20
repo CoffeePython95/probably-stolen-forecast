@@ -19,3 +19,15 @@ internal static class FridgeCreatedPatch
         FridgeForecast.Attach(__result);
     }
 }
+
+// Whenever a hydroponic machine is created, hook its seed slot so the seed gets
+// a [forecast] tag (harvest readiness) while it is inserted.
+[HarmonyPatch(typeof(MachineHydroponic), "Hydroponic", new Type[] { })]
+internal static class HydroponicCreatedPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(GameItem __result)
+    {
+        HydroponicForecast.Attach(__result);
+    }
+}

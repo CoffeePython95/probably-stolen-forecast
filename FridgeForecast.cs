@@ -139,16 +139,17 @@ internal static class FridgeForecast
         return tag + " (+" + bonus + "% value)";
     }
 
-    /// <summary>Reconciles every owned item after a save/load or game start.</summary>
+    /// <summary>Reconciles every owned item after a save/load, game start or settings change.</summary>
     internal static void ReconcileAll()
     {
-        if (!Settings.FridgeForecast || !PlayerStore.HasInstance)
+        if (!PlayerStore.HasInstance)
         {
             return;
         }
 
         try
         {
+            bool enabled = Settings.FridgeForecast;
             List<GameItem> items = PlayerStore.Instance.FindAllItem();
             foreach (GameItem item in items)
             {
@@ -156,12 +157,9 @@ internal static class FridgeForecast
                 GameItem fridge = FindFridge(item, out inFreezeZone);
                 bool hasForecast = item.FindItemFeatureByID(ForecastFeatureId) != null;
 
-                if (fridge != null)
+                if (enabled && fridge != null)
                 {
-                    if (!hasForecast)
-                    {
-                        Apply(item, inFreezeZone);
-                    }
+                    Apply(item, inFreezeZone);
                 }
                 else if (hasForecast)
                 {

@@ -38,6 +38,8 @@ public sealed class ModEntry : IMod
         Enabled = true;
         ModHook.OnCreateTooltipLate += TooltipController.OnTooltipLate;
         ModHook.OnGameLoadedNormal += OnGameLoaded;
+        ModHook.OnWakingUpLate += OnWakingUp;
+        ModHook.OnModConfigApplied += OnConfigApplied;
         Log.Log("Production Forecast & Water Testing enabled.");
     }
 
@@ -46,13 +48,33 @@ public sealed class ModEntry : IMod
         Enabled = false;
         ModHook.OnCreateTooltipLate -= TooltipController.OnTooltipLate;
         ModHook.OnGameLoadedNormal -= OnGameLoaded;
+        ModHook.OnWakingUpLate -= OnWakingUp;
+        ModHook.OnModConfigApplied -= OnConfigApplied;
         Log.Log("Production Forecast & Water Testing disabled.");
     }
 
     private static void OnGameLoaded()
     {
-        // Items that were saved while sitting inside a fridge already carry the
-        // forecast feature. Re-sync every item so tags stay accurate after load.
+        // Items that were saved while sitting inside a fridge/hydroponic already
+        // carry the forecast feature. Re-sync every item so tags stay accurate.
         FridgeForecast.ReconcileAll();
+        HydroponicForecast.RefreshAllSeedTags();
+    }
+
+    private static void OnWakingUp()
+    {
+        // The night cycle has advanced growth progress, so refresh the
+        // "Harvest in N nights" tags on growing seeds.
+        HydroponicForecast.RefreshAllSeedTags();
+    }
+
+    private static void OnConfigApplied(string modId)
+    {
+        // Toggling a forecast setting on/off should add or remove tags right away.
+        if (modId == ModId)
+        {
+            FridgeForecast.ReconcileAll();
+            HydroponicForecast.RefreshAllSeedTags();
+        }
     }
 }
