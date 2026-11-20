@@ -3,9 +3,9 @@ using System;
 namespace ProductionForecast;
 
 /// <summary>
-/// Adds the water purifier's per-night purification capacity to its tooltip:
-/// how much water (contaminant volume converted to water) it can purify at full
-/// power, i.e. with maximally dirty water and the current module bonuses.
+/// Adds the water purifier's per-night purification capacity to its tooltip,
+/// assuming the quality of the player's current tap water and the current module
+/// bonuses.
 /// </summary>
 internal static class PurifierForecast
 {
@@ -21,10 +21,10 @@ internal static class PurifierForecast
             return;
         }
 
-        // Mirrors MachinePurifier.PurifyContainer's budget at max dirtiness and
-        // the 10 L volume cap.
+        // Mirrors MachinePurifier.PurifyContainer's budget, using the current tap
+        // water purity as the dirtiness reference and the 10 L volume cap.
         int perf = MachineryHelper.GetCurrentPerformanceBonus(purifier);
-        double dirtBonus = MachinePurifier.GetDirtBonus(0);
+        double dirtBonus = MachinePurifier.GetDirtBonus(GetCurrentTapPurity());
         dirtBonus += (double)perf / 100.0;
         dirtBonus *= 1.25;
 
@@ -32,6 +32,21 @@ internal static class PurifierForecast
         string capacity = WaterScannerUIManager.FormatAmount((int)budgetUl);
 
         builder.AddLine(" ", ignoreEmpty: true);
-        builder.AddLine("Purifies up to " + capacity + " of water per night", ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan);
+        builder.AddLine("Purifies up to " + capacity + " of tapwater per night", ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan);
+    }
+
+    private static int GetCurrentTapPurity()
+    {
+        if (StoreStation.Instance == null)
+        {
+            return 8000;
+        }
+
+        if (NetworkUpgrade.IsUnlocked("RUSTWATER_TAP"))
+        {
+            return StoreStation.Instance.todayRustwaterPurity;
+        }
+
+        return StoreStation.Instance.todayGutterflowPurity;
     }
 }
