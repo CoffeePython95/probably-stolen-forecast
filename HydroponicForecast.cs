@@ -44,8 +44,6 @@ internal static class HydroponicForecast
             return;
         }
 
-        int required = HydroponicHelper.GetRequiredProgress(seed);
-        int current = seed.IsTag("GROWING_PROGRESS") ? seed.GetTagReadonly("GROWING_PROGRESS").GetInt() : 0;
         int waterUseMl = HydroponicHelper.GetWaterUsePerCycle(seed);
 
         bool hasPower = MachineHelper.CanPower(hydro);
@@ -66,24 +64,6 @@ internal static class HydroponicForecast
         }
 
         bool canGrow = hasPower && hasWater;
-
-        // Growth progress after one night.
-        if (canGrow)
-        {
-            int after = Mathf.Min(current + speed, required);
-
-            builder.AddLine(
-                "Progress: " + current + "/" + required + " -> " + after + "/" + required,
-                ignoreEmpty: true,
-                RenderHandler.ColorPalette.LightGreen);
-        }
-        else
-        {
-            builder.AddLine(
-                "Progress: " + current + "/" + required + " (stalled)",
-                ignoreEmpty: true,
-                RenderHandler.ColorPalette.LightGreen);
-        }
 
         // Water amount, purity and real mineral content.
         if (water != null)
@@ -125,10 +105,10 @@ internal static class HydroponicForecast
                     RenderHandler.ColorPalette.LightCyan);
             }
 
-            if (Settings.WaterTesting && mineralParts > 0)
+            if (Settings.WaterTesting && mineralParts > 0 && canGrow)
             {
                 builder.AddLine(
-                    "Mineral (of water only): " + Percent(mineralNow) + " -> " + Percent(mineralAfter),
+                    "Mineral after night: " + Percent(mineralAfter),
                     ignoreEmpty: true,
                     RenderHandler.ColorPalette.LightYellow);
             }

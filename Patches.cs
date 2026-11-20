@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using UnityEngine;
 
 namespace ProductionForecast;
 
@@ -67,6 +68,37 @@ internal static class ModuleEffectComputedPatch
     internal static void Postfix()
     {
         PatchGuard.Safe("tooltip invalidate", () => TooltipController.InvalidateTooltip());
+    }
+}
+
+// Expand the hydroponic progress line ("9/18") with the overnight forecast arrow
+// ("9/18 -> 18/18") instead of adding a separate duplicate Progress line.
+[HarmonyPatch(typeof(MachineHydroponic), "CreateMachineTooltip", new Type[] { typeof(RichTextBuilder), typeof(GameItem) })]
+internal static class HydroponicTooltipPatch
+{
+    [HarmonyPrefix]
+    internal static bool Prefix(RichTextBuilder builder, GameItem item)
+    {
+        if (!Settings.HydroponicForecast || item == null || !item.IsTag("HYDROPONIC_MACHINE_TAG"))
+        {
+            return true;
+        }
+
+        if (MachineProgressHelper.GetMachineState(item).Equals(MachineProgressHelper.STATE_WORKING))
+        {
+            builder.AddLine(LocHelper.GetLocalizedMechanic("mech_hydroponic_tooltip_status", MachineHydroponic.GetGrowStatus(item)), ignoreEmpty: true, RenderHandler.ColorPalette.LightGreen);
+            var (current, target) = MachineProgressHelper.GetProgress(item);
+            builder.AddProgressBar((float)current / (float)Mathf.Max(1, target), 10, RenderHandler.ColorPalette.LightGreen, RenderHandler.ColorPalette.VeryDarkGreen, null, " ");
+            int speed = item.GetTagReadonly(MachineProgressHelper.CURRENT_PROCESSING_SPEED_TAG).GetInt();
+            int after = Mathf.Min(current + speed, target);
+            builder.AddLine(current + "/" + target + " -> " + after + "/" + target, ignoreEmpty: true, RenderHandler.ColorPalette.LightGreen);
+        }
+        else
+        {
+            builder.AddLine(LocHelper.GetLocalizedMechanic("mech_hydroponic_tooltip_ready"), ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan);
+        }
+
+        return false;
     }
 }
 
