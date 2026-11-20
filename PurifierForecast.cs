@@ -64,7 +64,7 @@ internal static class PurifierForecast
 
     private static int GetCurrentTapPurity()
     {
-        if (StoreStation.Instance == null)
+        if (StoreStation.Instance == null || PlayerStore.Instance == null)
         {
             return 8000;
         }
