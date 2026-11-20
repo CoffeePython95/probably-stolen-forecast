@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 
 namespace ProductionForecast;
@@ -53,6 +54,19 @@ internal static class WaterScannerRefreshPatch
     internal static void Postfix(WaterScannerUIManager __instance)
     {
         PatchGuard.Safe("aquascan forecast", () => WaterScannerForecast.Append(__instance));
+    }
+}
+
+// When a module is added/removed from a machine, its performance/quality/
+// efficiency bonuses change. Force the cached tooltip to re-render so the
+// forecast shown on hover reflects the new module state immediately.
+[HarmonyPatch(typeof(ModuleHelper), "ComputeModuleEffect", new Type[] { typeof(List<GameItem>), typeof(GameItem) })]
+internal static class ModuleEffectComputedPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix()
+    {
+        PatchGuard.Safe("tooltip invalidate", () => TooltipController.InvalidateTooltip());
     }
 }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 
 namespace ProductionForecast;
 
@@ -9,6 +10,8 @@ namespace ProductionForecast;
 /// </summary>
 internal static class TooltipController
 {
+    private static FieldInfo tooltipCacheField;
+
     internal static void OnTooltipLate(RichTextBuilder builder, GameItem item)
     {
         if (!ModEntry.Enabled || builder == null || item == null)
@@ -49,6 +52,33 @@ internal static class TooltipController
         catch (Exception ex)
         {
             ModEntry.Log.Warning("Could not render " + name + " forecast for '" + (item?.identifier ?? "?") + "': " + ex);
+        }
+    }
+
+    /// <summary>
+    /// Forces the cached item tooltip to be re-rendered on the next frame. The
+    /// game only rebuilds the tooltip window when the built RichText hash differs
+    /// from its cache, so we reset that cache when module effects change.
+    /// </summary>
+    internal static void InvalidateTooltip()
+    {
+        try
+        {
+            if (OverlayHandler.current == null)
+            {
+                return;
+            }
+
+            if (tooltipCacheField == null)
+            {
+                tooltipCacheField = typeof(OverlayHandler).GetField("previousRichTextCache", BindingFlags.NonPublic | BindingFlags.Instance);
+            }
+
+            tooltipCacheField?.SetValue(OverlayHandler.current, null);
+        }
+        catch (Exception ex)
+        {
+            ModEntry.Log.Warning("Could not invalidate tooltip cache: " + ex);
         }
     }
 }
