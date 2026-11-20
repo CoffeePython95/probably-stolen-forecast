@@ -3,9 +3,9 @@ using System;
 namespace ProductionForecast;
 
 /// <summary>
-/// Adds the water purifier's per-night purification capacity to its tooltip,
-/// assuming the quality of the player's current tap water and the current module
-/// bonuses.
+/// Adds the water purifier's per-night purification capacity to its tooltip:
+/// the maximum volume of current tap water it can fully purify in one night,
+/// given the current module bonuses and purity ceiling.
 /// </summary>
 internal static class PurifierForecast
 {
@@ -21,16 +21,43 @@ internal static class PurifierForecast
             return;
         }
 
-        // Mirrors MachinePurifier.PurifyContainer's budget, using the current tap
-        // water purity as the dirtiness reference and the 10 L volume cap.
         int perf = MachineryHelper.GetCurrentPerformanceBonus(purifier);
-        double dirtBonus = MachinePurifier.GetDirtBonus(GetCurrentTapPurity());
-        dirtBonus += (double)perf / 100.0;
-        dirtBonus *= 1.25;
+        int quality = MachineryHelper.GetCurrentQualityBonus(purifier);
+        int purity = GetCurrentTapPurity();
+        int cap = MachinePurifier.GetMaxPurityCap(quality);
 
-        long budgetUl = (long)((10000000L * 3L / 1000L + 25000L) * dirtBonus);
-        string capacity = WaterScannerUIManager.FormatAmount((int)budgetUl);
+        // Mirrors MachinePurifier.PurifyContainer:
+        //   budget(V) = (min(V,10L)*0.003 + 25mL) * dirtBonus
+        //   excess(V) = V * (cap - purity)/10000   (contaminants to strip)
+        // Max purifiable volume is where budget(V) == excess(V).
+        double dirtBonus = (MachinePurifier.GetDirtBonus(purity) + (double)perf / 100.0) * 1.25;
+        double fractionToRemove = (cap - purity) / 10000.0;
 
+        double maxVolumeUl;
+        if (fractionToRemove <= 0.0)
+        {
+            // Already at or above the ceiling: nothing to remove.
+            maxVolumeUl = 10000000.0;
+        }
+        else
+        {
+            double slope = 0.003 * dirtBonus;
+            if (fractionToRemove <= slope)
+            {
+                // The budget grows faster than the contaminants; the 10 L cap applies.
+                maxVolumeUl = 10000000.0;
+            }
+            else
+            {
+                maxVolumeUl = 25000.0 * dirtBonus / (fractionToRemove - slope);
+                if (maxVolumeUl > 10000000.0)
+                {
+                    maxVolumeUl = 10000000.0;
+                }
+            }
+        }
+
+        string capacity = WaterScannerUIManager.FormatAmount((int)maxVolumeUl);
         builder.AddLine(" ", ignoreEmpty: true);
         builder.AddLine("Purifies up to " + capacity + " of tapwater per night", ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan);
     }
