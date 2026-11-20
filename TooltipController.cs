@@ -32,6 +32,8 @@ internal static class TooltipController
             Safe(builder, item, FridgeForecast.Render, "fridge tag");
         }
 
+        Safe(builder, item, PurifierForecast.Render, "purifier");
+
         if (Settings.WaterTesting)
         {
             Safe(builder, item, WaterForecast.Render, "water");
