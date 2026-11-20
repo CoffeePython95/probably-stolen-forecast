@@ -347,7 +347,8 @@ internal static class WaterScannerForecast
     /// <summary>
     /// Returns the colour for a value's change direction (only called when the
     /// value actually changed). For a hydroponic, water/mineral increase and
-    /// pollutant decrease are good; for a purifier, only water increase is good.
+    /// pollutant decrease are good; for a purifier, water increase and
+    /// contaminant (non-water) decrease are good.
     /// </summary>
     private static string DirectionColor(GameItem machine, string id, double before, double after)
     {
@@ -358,8 +359,12 @@ internal static class WaterScannerForecast
             return good ? GreenHex : RedHex;
         }
 
-        // Purifier: only water content increase is good (green); every other
-        // change, including contaminant removal, is red.
-        return id == "water" && after > before ? GreenHex : RedHex;
+        // Purifier: water increase is good; contaminant removal is good.
+        if (id == "water")
+        {
+            return after > before ? GreenHex : RedHex;
+        }
+
+        return after < before ? GreenHex : RedHex;
     }
 }
