@@ -1,19 +1,25 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace ProductionForecast;
 
 /// <summary>
-/// When the water scanner (aquascan) is used on a water container that sits in a
-/// hydroponic, appends an overnight forecast to the scanner readout: how each
-/// substance's percentage will change, coloured green when improving (pollutants
-/// decrease, water/mineral increase) and red when worsening.
+/// When the water scanner (aquascan) is used on water inside a hydroponic or a
+/// water purifier, the scanner readout is extended in-place: every existing line
+/// gets a "-> &lt;new volume&gt; (&lt;new %&gt;)" suffix for the overnight change.
+///
+/// Volume and percentage are coloured independently. For a hydroponic, green
+/// means pollutants decrease or water/mineral increase; for a purifier, only an
+/// increase of the water content is marked green.
 /// </summary>
 internal static class WaterScannerForecast
 {
     private const string GreenHex = "6BE675";
     private const string RedHex = "FF5A5A";
+
+    private static readonly HashSet<string> PurifierRemovedLast = new HashSet<string> { "mineral", "chemical_contaminant", "heavy_metal" };
 
     internal static void Append(WaterScannerUIManager ui)
     {
@@ -28,14 +34,8 @@ internal static class WaterScannerForecast
             return;
         }
 
-        GameItem hydro = HydroponicForecast.FindHydroponic(water);
-        if (hydro == null)
-        {
-            return;
-        }
-
-        GameItem seed = MachineHydroponic.GetInputSlot(hydro)?.childItem;
-        if (seed == null)
+        GameItem machine = FindMachine(water);
+        if (machine == null)
         {
             return;
         }
@@ -43,33 +43,8 @@ internal static class WaterScannerForecast
         try
         {
             Dictionary<string, long> before = ReadParts(water);
-            Dictionary<string, long> after = SimulateNight(water, seed, hydro);
-
-            long beforeTotal = Total(before);
-            long afterTotal = Total(after);
-
-            ui.contaminantTMP.text += "\n<color=#" + GreenHex + ">Forecast (overnight)</color>\n";
-            foreach (Liquid liquid in Liquid.Liquids)
-            {
-                long beforeAmount;
-                long afterAmount;
-                before.TryGetValue(liquid.identifier, out beforeAmount);
-                after.TryGetValue(liquid.identifier, out afterAmount);
-
-                if (beforeAmount <= 0 && afterAmount <= 0)
-                {
-                    continue;
-                }
-
-                double beforePct = beforeTotal > 0 ? (double)beforeAmount * 100.0 / beforeTotal : 0.0;
-                double afterPct = afterTotal > 0 ? (double)afterAmount * 100.0 / afterTotal : 0.0;
-                bool good = IsImprovement(liquid.identifier, beforePct, afterPct);
-                string arrow = afterPct > beforePct + 0.005 ? "▲" : (afterPct < beforePct - 0.005 ? "▼" : "·");
-
-                ui.contaminantTMP.text += "<color=#" + (good ? GreenHex : RedHex) + ">"
-                    + liquid.displayName + ": " + beforePct.ToString("F2") + "% → " + afterPct.ToString("F2") + "% " + arrow
-                    + "</color>\n";
-            }
+            Dictionary<string, long> after = Simulate(machine, water, before);
+            RebuildText(ui, before, after, machine);
         }
         catch (Exception ex)
         {
@@ -77,15 +52,26 @@ internal static class WaterScannerForecast
         }
     }
 
-    private static bool IsImprovement(string id, double before, double after)
+    /// <summary>Finds the hydroponic or water purifier the scanned water sits in, if any.</summary>
+    private static GameItem FindMachine(GameItem water)
     {
-        if (id.Equals("water") || id.Equals("mineral"))
+        GameItem parent = water?.parentInventory?.GetParentItem();
+        while (parent != null)
         {
-            return after >= before;
+            if (parent.IsTag("HYDROPONIC_MACHINE_TAG") || string.Equals(parent.identifier, "water_purifier", StringComparison.Ordinal))
+            {
+                return parent;
+            }
+
+            parent = parent.parentInventory?.GetParentItem();
         }
 
-        // Pollutants: decreasing is good.
-        return after <= before;
+        return null;
+    }
+
+    private static bool IsHydroponic(GameItem machine)
+    {
+        return machine != null && machine.IsTag("HYDROPONIC_MACHINE_TAG");
     }
 
     private static Dictionary<string, long> ReadParts(GameItem water)
@@ -110,15 +96,38 @@ internal static class WaterScannerForecast
         return total;
     }
 
+    private static Dictionary<string, long> Simulate(GameItem machine, GameItem water, Dictionary<string, long> before)
+    {
+        if (IsHydroponic(machine))
+        {
+            return SimulateHydroponic(machine, water, before);
+        }
+
+        return SimulatePurifier(machine, water, before);
+    }
+
     // Mirrors HydroponicHelper.ContinueGrowing for a single night: mineral
     // uptake (per processing tick), then water consumption, then the plant's
     // purifying/polluting grow-tick traits.
-    private static Dictionary<string, long> SimulateNight(GameItem water, GameItem seed, GameItem hydro)
+    private static Dictionary<string, long> SimulateHydroponic(GameItem hydro, GameItem water, Dictionary<string, long> before)
     {
-        Dictionary<string, long> parts = ReadParts(water);
+        Dictionary<string, long> parts = new Dictionary<string, long>(before);
+
+        GameItem seed = MachineHydroponic.GetInputSlot(hydro)?.childItem;
+        if (seed == null)
+        {
+            return parts;
+        }
+
         int speed = hydro.GetTagReadonly("CURRENT_PROCESSING_SPEED_TAG").GetInt();
         int mineralUse = HydroponicHelper.GetMineralUseRate(seed);
         int waterUseMl = HydroponicHelper.GetWaterUsePerCycle(seed);
+
+        bool canGrow = MachineHelper.CanPower(hydro) && WaterHelper.GetCurrentCapacityML(water) >= waterUseMl;
+        if (!canGrow)
+        {
+            return parts;
+        }
 
         // 1. Mineral uptake, once per processing tick.
         long mineral = parts["mineral"];
@@ -166,7 +175,7 @@ internal static class WaterScannerForecast
 
         foreach (Liquid liquid in Liquid.Liquids)
         {
-            if (liquid.identifier.Equals("mineral") || !liquid.canBeRemovedByPurifier || liquid.basePurifierRemoveAmount <= 0)
+            if (liquid.identifier == "mineral" || !liquid.canBeRemovedByPurifier || liquid.basePurifierRemoveAmount <= 0)
             {
                 continue;
             }
@@ -222,5 +231,130 @@ internal static class WaterScannerForecast
         parts["organic_waste"] += organic;
         parts["microbe"] += microbe;
         parts["physical_contaminant"] += physical;
+    }
+
+    // Mirrors MachinePurifier.PurifyContainer / RemoveLargestFirst: contaminants
+    // are removed (largest first, with mineral/chemical/heavy-metal last) and the
+    // removed volume is converted to water.
+    private static Dictionary<string, long> SimulatePurifier(GameItem machine, GameItem water, Dictionary<string, long> before)
+    {
+        Dictionary<string, long> parts = new Dictionary<string, long>(before);
+        long totalVolume = Total(parts);
+        long waterAmt = parts["water"];
+        if (totalVolume <= 0 || waterAmt <= 0 || !MachineHelper.CanPower(machine))
+        {
+            return parts;
+        }
+
+        int perf = MachineryHelper.GetCurrentPerformanceBonus(machine);
+        int quality = MachineryHelper.GetCurrentQualityBonus(machine);
+        int purity = WaterHelper.GetWaterPurity(water);
+
+        double dirtBonus = MachinePurifier.GetDirtBonus(purity);
+        dirtBonus += (double)perf / 100.0;
+        if (dirtBonus < 0.0)
+        {
+            dirtBonus = 0.0;
+        }
+
+        dirtBonus *= 1.25;
+        long budget = (long)(((long)Math.Min(totalVolume, 10000000L) * 3L / 1000L + 25000L) * dirtBonus);
+        int cap = MachinePurifier.GetMaxPurityCap(quality);
+
+        long targetContaminants = totalVolume * (10000 - cap) / 10000L;
+        long budgetLeft = Math.Min(budget, totalVolume - waterAmt - targetContaminants);
+        if (budgetLeft <= 0)
+        {
+            return parts;
+        }
+
+        List<Liquid> removable = Liquid.Liquids
+            .Where((Liquid l) => l.identifier != "water" && l.canBeRemovedByPurifier && parts[l.identifier] > 0)
+            .OrderBy((Liquid l) => (PurifierRemovedLast.Contains(l.identifier) ? 1000000 : 0) - l.particleSize)
+            .ToList();
+
+        long removed = 0L;
+        foreach (Liquid liquid in removable)
+        {
+            if (budgetLeft <= 0)
+            {
+                break;
+            }
+
+            long amount = parts[liquid.identifier];
+            long toRemove = Math.Min(amount, budgetLeft);
+            parts[liquid.identifier] = amount - toRemove;
+            removed += toRemove;
+            budgetLeft -= toRemove;
+        }
+
+        parts["water"] = waterAmt + removed;
+        return parts;
+    }
+
+    private static void RebuildText(WaterScannerUIManager ui, Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
+    {
+        long beforeTotal = Total(before);
+        long afterTotal = Total(after);
+
+        ui.contaminantTMP.text = "";
+        foreach (Liquid liquid in Liquid.Liquids)
+        {
+            long beforeAmount;
+            long afterAmount;
+            before.TryGetValue(liquid.identifier, out beforeAmount);
+            after.TryGetValue(liquid.identifier, out afterAmount);
+
+            if (beforeAmount <= 0 && afterAmount <= 0)
+            {
+                continue;
+            }
+
+            double beforePct = beforeTotal > 0 ? (double)beforeAmount * 100.0 / beforeTotal : 0.0;
+            double afterPct = afterTotal > 0 ? (double)afterAmount * 100.0 / afterTotal : 0.0;
+
+            string volumeColor = DirectionColor(machine, liquid.identifier, beforeAmount, afterAmount);
+            string pctColor = DirectionColor(machine, liquid.identifier, beforePct, afterPct);
+
+            ui.contaminantTMP.text += liquid.displayName + ": "
+                + WaterScannerUIManager.FormatAmount((int)beforeAmount)
+                + " (" + beforePct.ToString("F2") + "%)"
+                + " -> "
+                + Colorize(WaterScannerUIManager.FormatAmount((int)afterAmount), volumeColor)
+                + " (" + Colorize(afterPct.ToString("F2") + "%", pctColor) + ")"
+                + "\n";
+        }
+    }
+
+    private static string Colorize(string text, string hex)
+    {
+        if (hex == null)
+        {
+            return text;
+        }
+
+        return "<color=#" + hex + ">" + text + "</color>";
+    }
+
+    /// <summary>
+    /// Returns the colour for a value's change direction. For a purifier only
+    /// the water content is judged (increase = good); for a hydroponic,
+    /// water/mineral increase and pollutant decrease are good.
+    /// </summary>
+    private static string DirectionColor(GameItem machine, string id, double before, double after)
+    {
+        if (IsHydroponic(machine))
+        {
+            bool waterOrMineral = id == "water" || id == "mineral";
+            bool good = waterOrMineral ? after >= before : after <= before;
+            return good ? GreenHex : RedHex;
+        }
+
+        if (id == "water")
+        {
+            return after >= before ? GreenHex : RedHex;
+        }
+
+        return null;
     }
 }
