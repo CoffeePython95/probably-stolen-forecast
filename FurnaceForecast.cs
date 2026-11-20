@@ -19,9 +19,14 @@ internal static class FurnaceForecast
     private const string PurityVeryLow = "INGOT_PURITY_VERY_LOW";
     private const string PurityLow = "INGOT_PURITY_LOW";
 
+    private static bool IsFurnace(GameItem item)
+    {
+        return item != null && string.Equals(item.identifier, "furnace", StringComparison.Ordinal);
+    }
+
     internal static void Render(RichTextBuilder builder, GameItem furnace)
     {
-        if (furnace == null || !furnace.identifier.Equals("furnace"))
+        if (!IsFurnace(furnace))
         {
             return;
         }
@@ -114,15 +119,25 @@ internal static class FurnaceForecast
     /// <summary>Called from a Harmony postfix every time a furnace is created.</summary>
     internal static void Attach(GameItem furnace)
     {
-        if (furnace == null || !furnace.identifier.Equals("furnace"))
+        // The furnace factory is invoked while the item's identifier has not been
+        // assigned yet (DirectoryMaster sets it after the factory returns), so we
+        // must not read furnace.identifier here.
+        if (furnace == null)
         {
             return;
         }
 
-        GameInventory input = MachineHelper.GetSlot(furnace, InputIndex);
-        GameInventory module = MachineHelper.GetSlot(furnace, ModuleIndex);
-        Hook(input, furnace);
-        Hook(module, furnace);
+        try
+        {
+            GameInventory input = MachineHelper.GetSlot(furnace, InputIndex);
+            GameInventory module = MachineHelper.GetSlot(furnace, ModuleIndex);
+            Hook(input, furnace);
+            Hook(module, furnace);
+        }
+        catch (Exception ex)
+        {
+            ModEntry.Log.Warning("Could not hook furnace slots: " + ex);
+        }
     }
 
     private static void Hook(GameInventory inventory, GameItem furnace)
@@ -152,7 +167,7 @@ internal static class FurnaceForecast
     /// <summary>Recomputes which input items will be consumed and darkens them.</summary>
     internal static void RefreshConsumption(GameItem furnace)
     {
-        if (furnace == null || !furnace.identifier.Equals("furnace"))
+        if (!IsFurnace(furnace))
         {
             return;
         }
@@ -199,7 +214,7 @@ internal static class FurnaceForecast
         {
             foreach (GameItem item in PlayerStore.Instance.FindAllItem())
             {
-                if (item.identifier.Equals("furnace"))
+                if (IsFurnace(item))
                 {
                     RefreshConsumption(item);
                 }
@@ -213,10 +228,11 @@ internal static class FurnaceForecast
 
     private static bool IsConsumableInput(GameItem item)
     {
-        return item.identifier.Equals("scrap_metal")
-            || item.identifier.Equals("common_ore")
-            || item.identifier.Equals("flux_agent")
-            || item.identifier.Equals("advanced_flux_agent");
+        return item != null
+            && (item.identifier == "scrap_metal"
+                || item.identifier == "common_ore"
+                || item.identifier == "flux_agent"
+                || item.identifier == "advanced_flux_agent");
     }
 
     private static List<GameItem> ComputeConsumed(GameItem furnace, GameInventory input, GameInventory module)

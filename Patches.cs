@@ -16,7 +16,7 @@ internal static class FridgeCreatedPatch
     [HarmonyPostfix]
     internal static void Postfix(GameItem __result)
     {
-        FridgeForecast.Attach(__result);
+        PatchGuard.Safe("fridge attach", () => FridgeForecast.Attach(__result));
     }
 }
 
@@ -28,7 +28,7 @@ internal static class HydroponicCreatedPatch
     [HarmonyPostfix]
     internal static void Postfix(GameItem __result)
     {
-        HydroponicForecast.Attach(__result);
+        PatchGuard.Safe("hydroponic attach", () => HydroponicForecast.Attach(__result));
     }
 }
 
@@ -40,7 +40,7 @@ internal static class FurnaceCreatedPatch
     [HarmonyPostfix]
     internal static void Postfix(GameItem __result)
     {
-        FurnaceForecast.Attach(__result);
+        PatchGuard.Safe("furnace attach", () => FurnaceForecast.Attach(__result));
     }
 }
 
@@ -52,6 +52,32 @@ internal static class WaterScannerRefreshPatch
     [HarmonyPostfix]
     internal static void Postfix(WaterScannerUIManager __instance)
     {
-        WaterScannerForecast.Append(__instance);
+        PatchGuard.Safe("aquascan forecast", () => WaterScannerForecast.Append(__instance));
+    }
+}
+
+internal static class PatchGuard
+{
+    /// <summary>
+    /// Runs a patch action and logs any exception, so a bug in the mod can never
+    /// break item creation / game loading.
+    /// </summary>
+    internal static void Safe(string context, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                ModEntry.Log?.Warning("Patch '" + context + "' failed: " + ex);
+            }
+            catch
+            {
+                // Never let logging itself throw.
+            }
+        }
     }
 }

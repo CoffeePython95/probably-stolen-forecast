@@ -16,7 +16,7 @@ internal static class HydroponicForecast
 
     internal static void Render(RichTextBuilder builder, GameItem hydro)
     {
-        if (hydro == null || !hydro.identifier.Equals("hydroponic"))
+        if (hydro == null || !string.Equals(hydro.identifier, "hydroponic", StringComparison.Ordinal))
         {
             return;
         }
