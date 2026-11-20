@@ -22,15 +22,22 @@ internal static class FridgeCreatedPatch
     }
 }
 
-// Whenever a hydroponic machine is created, hook its seed slot so the seed gets
-// a [forecast] tag (harvest readiness) while it is inserted.
-[HarmonyPatch(typeof(MachineHydroponic), "Hydroponic", new Type[] { })]
-internal static class HydroponicCreatedPatch
+// Add performance/quality breakpoint info to the hydroponic instruction note.
+[HarmonyPatch(typeof(MachineHydroponic), "CreateNote", new Type[] { })]
+internal static class HydroponicNotePatch
 {
     [HarmonyPostfix]
     internal static void Postfix(GameItem __result)
     {
-        PatchGuard.Safe("hydroponic attach", () => HydroponicForecast.Attach(__result));
+        PatchGuard.Safe("hydroponic note", () =>
+        {
+            if (__result == null)
+            {
+                return;
+            }
+
+            __result.flavorText += "\n\nPerformance: +25% adds +1 growth speed per night (base 8).\nQuality: +2% adds +1% harvest.";
+        });
     }
 }
 
