@@ -52,13 +52,15 @@ internal static class WaterScannerForecast
         }
     }
 
-    /// <summary>Finds the hydroponic or water purifier the scanned water sits in, if any.</summary>
+    /// <summary>Finds the hydroponic, purifier or aquaculture (RAS) the scanned water sits in, if any.</summary>
     private static GameItem FindMachine(GameItem water)
     {
         GameItem parent = water?.parentInventory?.GetParentItem();
         while (parent != null)
         {
-            if (parent.IsTag("HYDROPONIC_MACHINE_TAG") || string.Equals(parent.identifier, "water_purifier", StringComparison.Ordinal))
+            if (parent.IsTag("HYDROPONIC_MACHINE_TAG")
+                || parent.IsTag("RAS_TAG")
+                || string.Equals(parent.identifier, "water_purifier", StringComparison.Ordinal))
             {
                 return parent;
             }
@@ -72,6 +74,28 @@ internal static class WaterScannerForecast
     private static bool IsHydroponic(GameItem machine)
     {
         return machine != null && machine.IsTag("HYDROPONIC_MACHINE_TAG");
+    }
+
+    private static bool IsRas(GameItem machine)
+    {
+        return machine != null && machine.IsTag("RAS_TAG");
+    }
+
+    /// <summary>Finds the aquaculture (RAS) machine a water tank sits in, if any.</summary>
+    internal static GameItem FindRas(GameItem water)
+    {
+        GameItem parent = water?.parentInventory?.GetParentItem();
+        while (parent != null)
+        {
+            if (parent.IsTag("RAS_TAG"))
+            {
+                return parent;
+            }
+
+            parent = parent.parentInventory?.GetParentItem();
+        }
+
+        return null;
     }
 
     private static Dictionary<string, long> ReadParts(GameItem water)
@@ -101,6 +125,11 @@ internal static class WaterScannerForecast
         if (IsHydroponic(machine))
         {
             return SimulateHydroponic(machine, water, before);
+        }
+
+        if (IsRas(machine))
+        {
+            return SimulateRas(machine, water, before);
         }
 
         return SimulatePurifier(machine, water, before);
@@ -290,6 +319,199 @@ internal static class WaterScannerForecast
 
         parts["water"] = waterAmt + removed;
         return parts;
+    }
+
+    // Mirrors AquacultureHelper.TickTank's water changes: fish convert water to
+    // organic waste, remediation fish clean specific contaminants, and installed
+    // filters (when powered) strip contaminants back into water.
+    private static Dictionary<string, long> SimulateRas(GameItem ras, GameItem water, Dictionary<string, long> before)
+    {
+        Dictionary<string, long> parts = new Dictionary<string, long>(before);
+        GameGridInventory tankGrid = MachineRAS.GetTankGrid(ras);
+        if (tankGrid == null)
+        {
+            return parts;
+        }
+
+        bool isPowered = MachineHelper.CanPower(ras);
+
+        // 1. Waste production, always (fish -> organic_waste).
+        float wasteMl = 0f;
+        foreach (GameItem fish in tankGrid.childItems)
+        {
+            if (!AquacultureHelper.IsFish(fish) && !AquacultureHelper.IsGroup(fish))
+            {
+                continue;
+            }
+
+            FishSpecies species = AquacultureHelper.GetSpecies(fish);
+            if (species != null)
+            {
+                wasteMl += (float)AquacultureHelper.GetWeightGrams(fish) / 100f * species.wasteMlPer100gPerNight;
+            }
+        }
+
+        AddRasWaste(parts, wasteMl);
+
+        // 2. Remediation, always (fish -> clean heavy metal / chemical / physical).
+        float remediationMl = 0f;
+        foreach (GameItem fish in tankGrid.childItems)
+        {
+            if (!AquacultureHelper.IsFish(fish) || AquacultureHelper.IsDead(fish))
+            {
+                continue;
+            }
+
+            FishSpecies species = AquacultureHelper.GetSpecies(fish);
+            if (species != null && species.remediationMlPer100gPerNight > 0f)
+            {
+                remediationMl += (float)AquacultureHelper.GetWeightGrams(fish) / 100f * species.remediationMlPer100gPerNight;
+            }
+        }
+
+        if (remediationMl > 0f)
+        {
+            ApplyRasRemediation(parts, remediationMl);
+        }
+
+        // 3. Filters, only when powered.
+        if (isPowered)
+        {
+            foreach (GameItem filter in GetInstalledFilters(ras))
+            {
+                ApplyRasFilter(parts, filter);
+            }
+        }
+
+        return parts;
+    }
+
+    private static void AddRasWaste(Dictionary<string, long> parts, float wasteMl)
+    {
+        long num = (long)Mathf.RoundToInt(wasteMl * 1000f);
+        if (num <= 0)
+        {
+            return;
+        }
+
+        long water = parts["water"];
+        long converted = Math.Min(water, num);
+        if (converted > 0)
+        {
+            parts["water"] = water - converted;
+            parts["organic_waste"] += converted;
+        }
+
+        long remaining = num - converted;
+        if (remaining > 0)
+        {
+            parts["organic_waste"] += remaining;
+        }
+    }
+
+    private static void ApplyRasRemediation(Dictionary<string, long> parts, float ml)
+    {
+        long num = (long)Mathf.RoundToInt(ml * 1000f);
+        if (num <= 0)
+        {
+            return;
+        }
+
+        long removedTotal = 0L;
+        foreach (string id in AquacultureHelper.REMEDIATED_LIQUIDS)
+        {
+            Liquid liquid = Liquid.GetLiquidFromId(id);
+            if (liquid == null)
+            {
+                continue;
+            }
+
+            long amount = parts[id];
+            if (amount <= 0)
+            {
+                continue;
+            }
+
+            long floor = parts["water"] * liquid.GetMaxPurityFromMachine(1.0) / 10000L;
+            long removed = amount > floor ? Math.Min(amount - floor, num) : 0L;
+            if (removed > 0)
+            {
+                parts[id] = amount - removed;
+                removedTotal += removed;
+            }
+        }
+
+        if (removedTotal > 0)
+        {
+            parts["water"] += removedTotal;
+        }
+    }
+
+    private static void ApplyRasFilter(Dictionary<string, long> parts, GameItem filter)
+    {
+        foreach (Liquid liquid in Liquid.Liquids)
+        {
+            if (liquid.identifier == "water")
+            {
+                continue;
+            }
+
+            long amount = parts[liquid.identifier];
+            if (amount <= 0)
+            {
+                continue;
+            }
+
+            if (filter.identifier == "uv_filter")
+            {
+                if (liquid.identifier == "microbe")
+                {
+                    parts["water"] += amount;
+                    parts[liquid.identifier] = 0L;
+                }
+
+                continue;
+            }
+
+            if (liquid.identifier == "microbe")
+            {
+                continue;
+            }
+
+            int filterSize = filter.GetTagReadonly("FILTER_SIZE_TAG").GetInt();
+            if (filterSize > liquid.particleSize)
+            {
+                continue;
+            }
+
+            long floor = (long)(amount * liquid.filterMinimumPurity);
+            long removed = amount > floor ? amount - floor : 0L;
+            if (removed > 0)
+            {
+                parts[liquid.identifier] = amount - removed;
+                parts["water"] += removed;
+            }
+        }
+    }
+
+    private static List<GameItem> GetInstalledFilters(GameItem ras)
+    {
+        List<GameItem> filters = new List<GameItem>();
+        GridPixelElement grid = MachineRAS.GetFilterGrid(ras);
+        if (grid == null || grid.children == null)
+        {
+            return filters;
+        }
+
+        foreach (GraphNodeStorage child in grid.children)
+        {
+            if (child is GameSlotInventory slot && slot.childItem != null && slot.childItem.IsTag("WATER_FILTER"))
+            {
+                filters.Add(slot.childItem);
+            }
+        }
+
+        return filters;
     }
 
     private static void RebuildText(WaterScannerUIManager ui, Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
