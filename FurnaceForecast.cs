@@ -12,7 +12,6 @@ internal static class FurnaceForecast
 {
     // Body-storage indices of MachineFurnace.CreateMachineInventoryWindow:
     // 0 battery, 1 module, 2 input, 3 output, 4 note.
-    private const int BatteryIndex = 0;
     private const int ModuleIndex = 1;
     private const int InputIndex = 2;
     private const int OutputIndex = 3;
