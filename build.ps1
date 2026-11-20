@@ -81,5 +81,5 @@ if ($Install) {
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     Copy-Item (Join-Path $dist "*") $target -Recurse
     Write-Host "Installed to: $target"
-    Write-Host "Enable/trust 'Production Forecast & Water Testing' in the Mods screen, then restart the game."
+    Write-Host "Enable/trust 'Forecast' in the Mods screen, then restart the game."
 }

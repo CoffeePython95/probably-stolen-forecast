@@ -1,4 +1,4 @@
-# Production Forecast & Water Testing
+# Forecast
 
 A **Probably Stolen** mod that adds overnight forecasts to three machines, plus
 water testing. It is based on the ideas of the "Purifier Forecast & Water

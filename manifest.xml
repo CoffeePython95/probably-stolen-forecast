@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Manifest>
   <ID>production_forecast</ID>
-  <Name>Production Forecast &amp; Water Testing</Name>
-  <Author>Patry</Author>
+  <Name>Forecast</Name>
+  <Author>PtrkPtrk</Author>
   <ModVersion>0.1.0</ModVersion>
   <Description>Adds overnight forecasts to furnaces (ingot quality/quantity), hydroponics (growth, water, thresholds) and fridges (a [forecast] tag showing the tag and value change items will receive).</Description>
 
