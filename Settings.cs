@@ -13,6 +13,7 @@ internal static class Settings
     private static ConfigEntry<bool> hydroponicForecast;
     private static ConfigEntry<bool> fridgeForecast;
     private static ConfigEntry<bool> waterTesting;
+    private static ConfigEntry<bool> aquascanForecast;
 
     internal static void Initialize()
     {
@@ -44,7 +45,14 @@ internal static class Settings
             true,
             WaterSection,
             () => "Real mineral content",
-            () => "Show the real mineral content of water as a percentage of the water itself (not of the whole container volume).");
+            () => "Show the real mineral content of water as a percentage of the water itself (not of the whole container volume), only while it sits in a hydroponic.");
+
+        aquascanForecast = config.Define(
+            "aquascan_forecast",
+            true,
+            WaterSection,
+            () => "Aquascan overnight forecast",
+            () => "When the water scanner is used on water inside a hydroponic, show the projected overnight change of each substance. Green when pollutants decrease or water/mineral increase, red otherwise.");
     }
 
     internal static bool FurnaceForecast => furnaceForecast == null || furnaceForecast.Value;
@@ -54,4 +62,6 @@ internal static class Settings
     internal static bool FridgeForecast => fridgeForecast == null || fridgeForecast.Value;
 
     internal static bool WaterTesting => waterTesting == null || waterTesting.Value;
+
+    internal static bool AquascanForecast => aquascanForecast == null || aquascanForecast.Value;
 }

@@ -59,13 +59,16 @@ public sealed class ModEntry : IMod
         // carry the forecast feature. Re-sync every item so tags stay accurate.
         FridgeForecast.ReconcileAll();
         HydroponicForecast.RefreshAllSeedTags();
+        FurnaceForecast.RefreshAllFurnaces();
     }
 
     private static void OnWakingUp()
     {
         // The night cycle has advanced growth progress, so refresh the
-        // "Harvest in N nights" tags on growing seeds.
+        // "Harvest in N nights" tags on growing seeds, and re-evaluate which
+        // furnace inputs will be consumed next.
         HydroponicForecast.RefreshAllSeedTags();
+        FurnaceForecast.RefreshAllFurnaces();
     }
 
     private static void OnConfigApplied(string modId)

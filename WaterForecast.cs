@@ -6,6 +6,8 @@ namespace ProductionForecast;
 /// liquid as a percentage of the whole container volume; the plant in a
 /// hydroponic only cares about the concentration relative to water, which is
 /// what the growth checks (HydroponicHelper.HandleNutriment) actually use.
+///
+/// This is only shown for water that is currently sitting in a hydroponic.
 /// </summary>
 internal static class WaterForecast
 {
@@ -17,6 +19,12 @@ internal static class WaterForecast
         }
 
         if (WaterHelper.IsEmpty(item))
+        {
+            return;
+        }
+
+        // Only relevant while the container is in a hydroponic water slot.
+        if (HydroponicForecast.FindHydroponic(item) == null)
         {
             return;
         }

@@ -8,7 +8,8 @@ Testing" workshop mod, extended to furnaces, hydroponics and fridges.
 
 - **Furnace forecast** — hovering a furnace shows which metal ingots it will
   produce overnight (quantity and purity, e.g. `2× Metal Ingot: High Purity
-  (+25%)`), together with the quality and efficiency breakpoints.
+  (+25%)`), together with the quality and efficiency breakpoints. The input
+  items that will be consumed by the next smelt are also darkened.
 - **Hydroponics forecast** — hovering a hydroponic machine shows:
   - the growth progress after the night (`12/40 → 20/40 (3 nights left)`),
   - how the water amount and purity will change,
@@ -19,8 +20,9 @@ Testing" workshop mod, extended to furnaces, hydroponics and fridges.
   showing the value change and which tag it will receive overnight
   (`[Forecast] Chilled (+20% value)`). The tag disappears as soon as the item is
   taken out of the fridge.
-- **Water testing** — water containers with minerals show their real mineral
-  content relative to the water itself.
+- **Aquascan overnight forecast** — scanning water that sits in a hydroponic
+  shows how each substance's percentage will change overnight, green when
+  improving (pollutants decrease, water/mineral increase) and red otherwise.
 
 ## Build and install
 
@@ -39,6 +41,7 @@ Every feature can be toggled from the mod's settings screen:
 - Hydroponics forecast
 - Fridge forecast tag
 - Real mineral content
+- Aquascan overnight forecast
 
 ## Notes
 

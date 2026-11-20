@@ -324,7 +324,7 @@ internal static class HydroponicForecast
         return "Harvest in " + nights + " night" + (nights == 1 ? "" : "s");
     }
 
-    private static GameItem FindHydroponic(GameItem seed)
+    internal static GameItem FindHydroponic(GameItem seed)
     {
         GameItem parent = seed?.parentInventory?.GetParentItem();
         while (parent != null)

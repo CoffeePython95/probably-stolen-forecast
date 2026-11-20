@@ -31,3 +31,27 @@ internal static class HydroponicCreatedPatch
         HydroponicForecast.Attach(__result);
     }
 }
+
+// Whenever a furnace is created, hook its input/module slots so the items that
+// will be consumed by the next smelt are visually darkened.
+[HarmonyPatch(typeof(MachineFurnace), "Furnace", new Type[] { })]
+internal static class FurnaceCreatedPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(GameItem __result)
+    {
+        FurnaceForecast.Attach(__result);
+    }
+}
+
+// When the water scanner (aquascan) refreshes, append an overnight forecast for
+// water that is currently inside a hydroponic.
+[HarmonyPatch(typeof(WaterScannerUIManager), "RefreshUI", new Type[] { })]
+internal static class WaterScannerRefreshPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(WaterScannerUIManager __instance)
+    {
+        WaterScannerForecast.Append(__instance);
+    }
+}
