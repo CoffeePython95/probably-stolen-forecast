@@ -497,6 +497,134 @@ internal static class WaterScannerForecast
         return filters;
     }
 
+    private const int MaxProjectionNights = 60;
+
+    private sealed class FishProjection
+    {
+        public FishSpecies Species;
+        public int Age;
+        public bool ProducesWaste;
+        public bool Remediates;
+    }
+
+    // Replicates AquacultureHelper.GetWeightAtAge (private) so the forecast can
+    // project fish growth from age alone.
+    private static int ProjectWeightAtAge(FishSpecies species, int age)
+    {
+        int stage = (int)species.GetStage(age);
+        int[] weights = species.stageWeightGrams;
+        int[] startDays = species.stageStartDays;
+        if (stage >= weights.Length - 1)
+        {
+            return weights[stage];
+        }
+
+        int span = startDays[stage + 1] - startDays[stage];
+        if (span <= 0)
+        {
+            return weights[stage];
+        }
+
+        float t = Mathf.Clamp01((float)(age - startDays[stage]) / span);
+        return Mathf.RoundToInt(Mathf.Lerp(weights[stage], weights[stage + 1], t));
+    }
+
+    // Projects how many nights until the RAS water reaches the next (better)
+    // purity stage, accounting for fish growth and accumulating water changes.
+    private static string ProjectNextPurityStage(GameItem ras, Dictionary<string, long> before)
+    {
+        long total = Total(before);
+        int currentPurity = total > 0 ? (int)(before["water"] * 10000L / total) : 0;
+        int currentIndex = WaterFeatureHelper.GetPurityArrayIndex(currentPurity);
+        if (currentIndex <= 0)
+        {
+            return null;  // already at the best stage
+        }
+
+        int nextThreshold = WaterFeatureHelper.WATER_PURITIES[currentIndex - 1];
+        string nextName = WaterFeatureHelper.GetWaterDisplayName(nextThreshold);
+
+        List<FishProjection> fish = new List<FishProjection>();
+        GameGridInventory tankGrid = MachineRAS.GetTankGrid(ras);
+        if (tankGrid != null)
+        {
+            foreach (GameItem item in tankGrid.childItems)
+            {
+                FishSpecies species = AquacultureHelper.GetSpecies(item);
+                if (species == null)
+                {
+                    continue;
+                }
+
+                bool waste = AquacultureHelper.IsFish(item) || AquacultureHelper.IsGroup(item);
+                bool remediate = AquacultureHelper.IsFish(item) && !AquacultureHelper.IsDead(item) && species.remediationMlPer100gPerNight > 0f;
+                if (!waste && !remediate)
+                {
+                    continue;
+                }
+
+                fish.Add(new FishProjection
+                {
+                    Species = species,
+                    Age = item.GetTagReadonly("FISH_AGE_TAG").GetInt(),
+                    ProducesWaste = waste,
+                    Remediates = remediate
+                });
+            }
+        }
+
+        List<GameItem> filters = GetInstalledFilters(ras);
+        bool isPowered = MachineHelper.CanPower(ras);
+
+        Dictionary<string, long> parts = new Dictionary<string, long>(before);
+        for (int night = 1; night <= MaxProjectionNights; night++)
+        {
+            float wasteMl = 0f;
+            float remediationMl = 0f;
+            foreach (FishProjection f in fish)
+            {
+                int weight = ProjectWeightAtAge(f.Species, f.Age);
+                if (f.ProducesWaste)
+                {
+                    wasteMl += (float)weight / 100f * f.Species.wasteMlPer100gPerNight;
+                }
+
+                if (f.Remediates)
+                {
+                    remediationMl += (float)weight / 100f * f.Species.remediationMlPer100gPerNight;
+                }
+            }
+
+            AddRasWaste(parts, wasteMl);
+            if (remediationMl > 0f)
+            {
+                ApplyRasRemediation(parts, remediationMl);
+            }
+
+            if (isPowered)
+            {
+                foreach (GameItem filter in filters)
+                {
+                    ApplyRasFilter(parts, filter);
+                }
+            }
+
+            long nightTotal = Total(parts);
+            int purity = nightTotal > 0 ? (int)(parts["water"] * 10000L / nightTotal) : 0;
+            if (purity >= nextThreshold)
+            {
+                return "Next purity stage (" + nextName + ") in " + night + " night" + (night == 1 ? "" : "s");
+            }
+
+            foreach (FishProjection f in fish)
+            {
+                f.Age++;
+            }
+        }
+
+        return "Purity declining (won't reach next stage)";
+    }
+
     private static void RebuildText(WaterScannerUIManager ui, Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
     {
         long beforeTotal = Total(before);
@@ -578,6 +706,15 @@ internal static class WaterScannerForecast
         string waterGrowthText = (waterGrowth >= 0 ? "+" : "") + waterGrowth.ToString("F2") + "%";
         ui.contaminantTMP.text += "\nSummary: removes " + removedText + " of contaminants\n";
         ui.contaminantTMP.text += "         water content " + waterGrowthText + "\n";
+
+        if (IsRas(machine))
+        {
+            string stageText = ProjectNextPurityStage(machine, before);
+            if (stageText != null)
+            {
+                ui.contaminantTMP.text += "\n" + stageText + "\n";
+            }
+        }
     }
 
     private static string Colorize(string text, string hex)
