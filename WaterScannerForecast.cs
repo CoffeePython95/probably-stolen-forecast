@@ -81,6 +81,23 @@ internal static class WaterScannerForecast
         return machine != null && machine.IsTag("RAS_TAG");
     }
 
+    /// <summary>Finds the aquaculture (RAS) machine a water tank sits in, if any.</summary>
+    internal static GameItem FindRas(GameItem water)
+    {
+        GameItem parent = water?.parentInventory?.GetParentItem();
+        while (parent != null)
+        {
+            if (parent.IsTag("RAS_TAG"))
+            {
+                return parent;
+            }
+
+            parent = parent.parentInventory?.GetParentItem();
+        }
+
+        return null;
+    }
+
     private static Dictionary<string, long> ReadParts(GameItem water)
     {
         Dictionary<string, long> parts = new Dictionary<string, long>();

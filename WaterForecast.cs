@@ -1,13 +1,11 @@
 namespace ProductionForecast;
 
 /// <summary>
-/// "Water testing" — shows the real mineral content of a water container as a
-/// percentage of the water itself. The vanilla water scanner reports every
-/// liquid as a percentage of the whole container volume; the plant in a
-/// hydroponic only cares about the concentration relative to water, which is
-/// what the growth checks (HydroponicHelper.HandleNutriment) actually use.
-///
-/// This is only shown for water that is currently sitting in a hydroponic.
+/// "Water testing" — adds content information to a machine's water container
+/// tooltip:
+/// - hydroponic: real mineral content (relative to water),
+/// - hydroponic + aquaculture (RAS): total contaminant content (relative to the
+///   whole container volume).
 /// </summary>
 internal static class WaterForecast
 {
@@ -23,21 +21,48 @@ internal static class WaterForecast
             return;
         }
 
-        // Only relevant while the container is in a hydroponic water slot.
-        if (HydroponicForecast.FindHydroponic(item) == null)
+        bool inHydroponic = HydroponicForecast.FindHydroponic(item) != null;
+        bool inRas = WaterScannerForecast.FindRas(item) != null;
+        if (!inHydroponic && !inRas)
         {
             return;
         }
 
-        int mineral = WaterHelper.GetContaminantPercentage(item, "mineral");
-        if (mineral <= 0)
+        // Mineral is the nutrient a plant consumes, so it is reported separately
+        // (relative to water) and only for hydroponics.
+        if (inHydroponic)
         {
-            return;
+            int mineral = WaterHelper.GetContaminantPercentage(item, "mineral");
+            if (mineral > 0)
+            {
+                builder.AddLine(
+                    "Real mineral content: " + (mineral / 100.0).ToString("F2") + "% (of water)",
+                    ignoreEmpty: true,
+                    RenderHandler.ColorPalette.LightYellow);
+            }
         }
 
-        builder.AddLine(
-            "Real mineral content: " + (mineral / 100.0).ToString("F2") + "% (of water)",
-            ignoreEmpty: true,
-            RenderHandler.ColorPalette.LightYellow);
+        // Total contaminants (everything that is neither water nor mineral) as a
+        // percentage of the whole container volume.
+        long contaminants = 0;
+        foreach (Liquid liquid in Liquid.Liquids)
+        {
+            if (liquid.identifier == "water" || liquid.identifier == "mineral")
+            {
+                continue;
+            }
+
+            contaminants += item.GetTagReadonly(liquid.currentPart).GetInt();
+        }
+
+        int total = WaterHelper.GetTotalVolume(item);
+        if (total > 0 && contaminants > 0)
+        {
+            float percent = (float)contaminants / total * 100f;
+            builder.AddLine(
+                "Contaminants: " + percent.ToString("F1") + "% (of bottle)",
+                ignoreEmpty: true,
+                RenderHandler.ColorPalette.LightYellow);
+        }
     }
 }
