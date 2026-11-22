@@ -21,6 +21,18 @@ internal static class PurifierForecast
             return;
         }
 
+        long maxVolumeUl = ComputeMaxVolumeUl(purifier);
+        string capacity = WaterScannerUIManager.FormatAmount((int)maxVolumeUl);
+        builder.AddLine(" ", ignoreEmpty: true);
+        builder.AddLine("Purifies up to " + capacity + " of tapwater per night", ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan);
+    }
+
+    /// <summary>
+    /// The maximum volume (µL) of current tap water the purifier can fully purify
+    /// in one night, given its module bonuses and purity ceiling.
+    /// </summary>
+    internal static long ComputeMaxVolumeUl(GameItem purifier)
+    {
         int perf = MachineryHelper.GetCurrentPerformanceBonus(purifier);
         int quality = MachineryHelper.GetCurrentQualityBonus(purifier);
         int purity = GetCurrentTapPurity();
@@ -57,12 +69,10 @@ internal static class PurifierForecast
             }
         }
 
-        string capacity = WaterScannerUIManager.FormatAmount((int)maxVolumeUl);
-        builder.AddLine(" ", ignoreEmpty: true);
-        builder.AddLine("Purifies up to " + capacity + " of tapwater per night", ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan);
+        return (long)maxVolumeUl;
     }
 
-    private static int GetCurrentTapPurity()
+    internal static int GetCurrentTapPurity()
     {
         if (StoreStation.Instance == null || PlayerStore.Instance == null)
         {

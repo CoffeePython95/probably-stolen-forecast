@@ -134,3 +134,60 @@ internal static class PatchGuard
         }
     }
 }
+
+// Give liquid containers a configure action that fills them with tap water while
+// they sit in a water purifier.
+[HarmonyPatch(typeof(WaterHelper), "InitLiquidContainerItem", new Type[] { typeof(GameItem), typeof(int), typeof(int), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(int) })]
+internal static class LiquidContainerConfigurePatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(GameItem item)
+    {
+        if (item == null)
+        {
+            return;
+        }
+
+        item.onConfigureSlotItemFunc = (GameItem it, GameInventory inv, SlotMarker slot) => PurifierFill.Fill(it);
+    }
+}
+
+// Show the "Configure" button for a water container that is inside a purifier.
+[HarmonyPatch(typeof(GameItem), "MayConfigureSlotItem", new Type[] { })]
+internal static class MayConfigureSlotItemPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(GameItem __instance, ref bool __result)
+    {
+        if (!__result && PurifierFill.IsFillableContainer(__instance))
+        {
+            __result = true;
+        }
+    }
+}
+
+// Rename the "Configure" button to "Fill with tap water" for a purifier water
+// container.
+[HarmonyPatch(typeof(ItemContextHandler), "SetButtonColor", new Type[] { typeof(RichTextElement), typeof(RichTextElement), typeof(bool) })]
+internal static class ConfigureButtonTextPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(RichTextElement button, RichTextElement selectedButton, bool isEnabled)
+    {
+        if (button == null || button.handler == null || button.handler.gameObject.name != "nodeButtonConfigure")
+        {
+            return;
+        }
+
+        GameItem item = PurifierFill.GetCurrentItem();
+        if (item == null || !PurifierFill.IsFillableContainer(item))
+        {
+            return;
+        }
+
+        RenderHandler.ColorPalette color = isEnabled
+            ? (button == selectedButton ? RenderHandler.ColorPalette.VeryLightGray : RenderHandler.ColorPalette.LightCyan)
+            : RenderHandler.ColorPalette.DarkGray;
+        button.SetText("Fill with tap water", 10000, color);
+    }
+}
