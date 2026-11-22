@@ -19,6 +19,11 @@ internal static class PurifierFill
             return false;
         }
 
+        if (WaterHelper.GetTotalVolume(item) > 0)
+        {
+            return false;
+        }
+
         GameItem parent = item.parentInventory?.GetParentItem();
         return parent != null && string.Equals(parent.identifier, "water_purifier", StringComparison.Ordinal);
     }
