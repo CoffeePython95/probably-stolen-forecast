@@ -152,22 +152,41 @@ internal static class LiquidContainerConfigurePatch
     }
 }
 
-// Show the "Configure" button for a water container that is inside a purifier.
+// Give the water purifier machine itself a configure action that fills the empty
+// container sitting in its container slot.
+[HarmonyPatch(typeof(MachinePurifier), "WaterPurifier", new Type[] { })]
+internal static class PurifierConfigurePatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(GameItem __result)
+    {
+        if (__result == null)
+        {
+            return;
+        }
+
+        __result.onConfigureSlotItemFunc = (GameItem it, GameInventory inv, SlotMarker slot) => PurifierFill.FillPurifierMachine(it);
+    }
+}
+
+// Show the "Configure" button for a water container that is inside a purifier,
+// or for a purifier whose container slot holds an empty container.
 [HarmonyPatch(typeof(GameItem), "MayConfigureSlotItem", new Type[] { })]
 internal static class MayConfigureSlotItemPatch
 {
     [HarmonyPostfix]
     internal static void Postfix(GameItem __instance, ref bool __result)
     {
-        if (!__result && PurifierFill.IsFillableContainer(__instance))
+        if (!__result && PurifierFill.IsFillable(__instance))
         {
             __result = true;
         }
     }
 }
 
-// Rename the "Configure" button to "Fill with tap water" for a purifier water
-// container.
+// Rename the "Configure" button to "Fill with tap water" for a purifier (or its
+// empty container). The mesh is forced to update before the following width
+// equalisation so the (longer) label actually widens the button background.
 [HarmonyPatch(typeof(ItemContextHandler), "SetButtonColor", new Type[] { typeof(RichTextElement), typeof(RichTextElement), typeof(bool) })]
 internal static class ConfigureButtonTextPatch
 {
@@ -180,7 +199,7 @@ internal static class ConfigureButtonTextPatch
         }
 
         GameItem item = PurifierFill.GetCurrentItem();
-        if (item == null || !PurifierFill.IsFillableContainer(item))
+        if (item == null || !PurifierFill.IsFillable(item))
         {
             return;
         }
@@ -189,5 +208,6 @@ internal static class ConfigureButtonTextPatch
             ? (button == selectedButton ? RenderHandler.ColorPalette.VeryLightGray : RenderHandler.ColorPalette.LightCyan)
             : RenderHandler.ColorPalette.DarkGray;
         button.SetText("Fill with tap water", 10000, color);
+        button.GetText().text.ForceMeshUpdate();
     }
 }

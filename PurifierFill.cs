@@ -4,14 +4,17 @@ using System.Reflection;
 namespace ProductionForecast;
 
 /// <summary>
-/// Adds a "Fill with tap water" context-menu action to a water container sitting
-/// inside a water purifier, filling it to the purifier's current max purifiable
-/// amount.
+/// Adds a "Fill with tap water" context-menu action to an empty water container
+/// sitting inside a water purifier (or directly on the purifier itself), filling
+/// it to the purifier's current max purifiable amount.
 /// </summary>
 internal static class PurifierFill
 {
     private static FieldInfo currentItemField;
 
+    /// <summary>
+    /// True when the item is an empty liquid container sitting in a water purifier.
+    /// </summary>
     internal static bool IsFillableContainer(GameItem item)
     {
         if (item == null || !item.IsTag("LIQUID_CONTAINER_TAG"))
@@ -25,17 +28,67 @@ internal static class PurifierFill
         }
 
         GameItem parent = item.parentInventory?.GetParentItem();
-        return parent != null && string.Equals(parent.identifier, "water_purifier", StringComparison.Ordinal);
+        return IsPurifier(parent);
     }
 
+    /// <summary>
+    /// True when the item is a water purifier whose container slot holds an empty
+    /// liquid container.
+    /// </summary>
+    internal static bool IsFillablePurifierMachine(GameItem item)
+    {
+        if (!IsPurifier(item))
+        {
+            return false;
+        }
+
+        GameItem container = GetBottleContainer(item);
+        return container != null && WaterHelper.GetTotalVolume(container) == 0;
+    }
+
+    /// <summary>Any item the "Fill with tap water" action applies to.</summary>
+    internal static bool IsFillable(GameItem item)
+    {
+        return IsFillableContainer(item) || IsFillablePurifierMachine(item);
+    }
+
+    private static bool IsPurifier(GameItem item)
+    {
+        return item != null && string.Equals(item.identifier, "water_purifier", StringComparison.Ordinal);
+    }
+
+    /// <summary>The container currently placed in the purifier's container slot.</summary>
+    private static GameItem GetBottleContainer(GameItem purifier)
+    {
+        return MachineHelper.GetBodyStorage(purifier, 2) is GameSlotInventory slot ? slot.childItem : null;
+    }
+
+    /// <summary>Fills a container that sits directly in a purifier.</summary>
     internal static void Fill(GameItem container)
     {
         GameItem purifier = container?.parentInventory?.GetParentItem();
-        if (purifier == null || !string.Equals(purifier.identifier, "water_purifier", StringComparison.Ordinal))
+        if (!IsPurifier(purifier))
         {
             return;
         }
 
+        FillContainer(purifier, container);
+    }
+
+    /// <summary>Fills the empty container inside a purifier machine.</summary>
+    internal static void FillPurifierMachine(GameItem machine)
+    {
+        GameItem container = GetBottleContainer(machine);
+        if (container == null)
+        {
+            return;
+        }
+
+        FillContainer(machine, container);
+    }
+
+    private static void FillContainer(GameItem purifier, GameItem container)
+    {
         long maxVolumeUl = PurifierForecast.ComputeMaxVolumeUl(purifier);
         long current = WaterHelper.GetTotalVolume(container);
         long capacity = WaterHelper.GetTotalCapacity(container);
