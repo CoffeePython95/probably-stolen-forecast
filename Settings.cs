@@ -11,6 +11,7 @@ internal static class Settings
 
     private static ConfigEntry<bool> furnaceForecast;
     private static ConfigEntry<bool> hydroponicForecast;
+    private static ConfigEntry<bool> evaporatorForecast;
     private static ConfigEntry<bool> fridgeForecast;
     private static ConfigEntry<bool> waterTesting;
     private static ConfigEntry<bool> aquascanForecast;
@@ -32,6 +33,13 @@ internal static class Settings
             ForecastSection,
             () => "Hydroponics forecast",
             () => "Show growth progress after the night, water usage/quality changes, the real mineral content of the water, and quality/performance/efficiency breakpoints.");
+
+        evaporatorForecast = config.Define(
+            "evaporator_forecast",
+            true,
+            ForecastSection,
+            () => "Evaporator forecast",
+            () => "Show how much liquid the evaporator will evaporate overnight and how much it will recover into the distillate, given the current contents, modules and power.");
 
         fridgeForecast = config.Define(
             "fridge_forecast",
@@ -58,6 +66,8 @@ internal static class Settings
     internal static bool FurnaceForecast => furnaceForecast == null || furnaceForecast.Value;
 
     internal static bool HydroponicForecast => hydroponicForecast == null || hydroponicForecast.Value;
+
+    internal static bool EvaporatorForecast => evaporatorForecast == null || evaporatorForecast.Value;
 
     internal static bool FridgeForecast => fridgeForecast == null || fridgeForecast.Value;
 

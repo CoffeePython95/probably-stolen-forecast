@@ -29,6 +29,11 @@ internal static class TooltipController
             Safe(builder, item, HydroponicForecast.Render, "hydroponic");
         }
 
+        if (Settings.EvaporatorForecast)
+        {
+            Safe(builder, item, EvaporatorForecast.Render, "evaporator");
+        }
+
         if (Settings.FridgeForecast)
         {
             Safe(builder, item, FridgeForecast.Render, "fridge tag");
