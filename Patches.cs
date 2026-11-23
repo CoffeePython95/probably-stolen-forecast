@@ -121,6 +121,36 @@ internal static class HydroponicTooltipPatch
     }
 }
 
+// Reorder the DNA manipulator tooltip: "Required work" belongs directly under
+// "Progress speed" instead of at the very bottom of the tooltip.
+[HarmonyPatch(typeof(MachineDnaManipulator), "CreateMachineTooltip", new Type[] { typeof(RichTextBuilder), typeof(GameItem) })]
+internal static class DnaManipulatorTooltipPatch
+{
+    [HarmonyPrefix]
+    internal static bool Prefix(RichTextBuilder builder, GameItem item)
+    {
+        if (builder == null || item == null || !item.IsTag("DNA_MANIPULATOR_TAG"))
+        {
+            return true;
+        }
+
+        try
+        {
+            // Build into a scratch builder so a failure cannot leave a partial
+            // duplicate section in the tooltip.
+            RichTextBuilder reordered = new RichTextBuilder();
+            DnaManipulatorTooltip.Render(reordered, item);
+            builder.Add(reordered);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            ModEntry.Log?.Warning("Could not reorder DNA manipulator tooltip: " + ex);
+            return true;
+        }
+    }
+}
+
 internal static class PatchGuard
 {
     /// <summary>
