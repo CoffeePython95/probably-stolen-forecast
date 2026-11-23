@@ -191,7 +191,7 @@ internal static class MayConfigureSlotItemPatch
 internal static class ConfigureButtonTextPatch
 {
     [HarmonyPostfix]
-    internal static void Postfix(RichTextElement button, RichTextElement selectedButton, bool isEnabled)
+    internal static void Postfix(ItemContextHandler __instance, RichTextElement button, RichTextElement selectedButton, bool isEnabled)
     {
         if (button == null || button.handler == null || button.handler.gameObject.name != "nodeButtonConfigure")
         {
@@ -209,5 +209,14 @@ internal static class ConfigureButtonTextPatch
             : RenderHandler.ColorPalette.DarkGray;
         button.SetText("Fill with tap water", 10000, color);
         button.GetText().text.ForceMeshUpdate();
+
+        // Keep this row as wide as the other rows. The companion "Purifier
+        // Forecast & Water Testing" mod widens the menu but leaves the
+        // configure row out, which shows a strip of the window background.
+        int widest = PurifierFill.GetWidestSiblingButton(__instance);
+        if (widest > button.widthPixels)
+        {
+            button.SetFixedSize(widest, -1);
+        }
     }
 }

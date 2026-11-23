@@ -117,4 +117,43 @@ internal static class PurifierFill
 
         return currentItemField?.GetValue(ItemContextHandler.current) as GameItem;
     }
+
+    private static readonly string[] SiblingFieldNames =
+    {
+        "buttonOpen", "buttonUse", "buttonEquip", "buttonActivate", "buttonToggle", "buttonUnload", "buttonPin"
+    };
+
+    private static readonly FieldInfo[] SiblingFields = new FieldInfo[SiblingFieldNames.Length];
+
+    /// <summary>
+    /// The widest of the seven vanilla context-menu rows. Other mods (such as
+    /// Purifier Forecast &amp; Water Testing) widen those rows but skip the
+    /// configure button, so the configure row has to match them explicitly or a
+    /// strip of the window background is left visible on its right.
+    /// </summary>
+    internal static int GetWidestSiblingButton(ItemContextHandler handler)
+    {
+        if (handler == null)
+        {
+            return 0;
+        }
+
+        int widest = 0;
+        for (int i = 0; i < SiblingFieldNames.Length; i++)
+        {
+            if (SiblingFields[i] == null)
+            {
+                SiblingFields[i] = typeof(ItemContextHandler).GetField(SiblingFieldNames[i], BindingFlags.NonPublic | BindingFlags.Instance);
+            }
+
+            if (SiblingFields[i]?.GetValue(handler) is RichTextElement sibling
+                && sibling.handler != null
+                && sibling.handler.gameObject.activeSelf)
+            {
+                widest = Math.Max(widest, sibling.widthPixels);
+            }
+        }
+
+        return widest;
+    }
 }
