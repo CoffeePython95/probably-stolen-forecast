@@ -65,6 +65,18 @@ internal static class WaterScannerRefreshPatch
     }
 }
 
+// The composition spectrometer (chem scanner) shows the same readout for water
+// containers, so it gets the same overnight forecast.
+[HarmonyPatch(typeof(ChemScannerUIManager), "RefreshUI", new Type[] { })]
+internal static class ChemScannerRefreshPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(ChemScannerUIManager __instance)
+    {
+        PatchGuard.Safe("chem scanner forecast", () => WaterScannerForecast.Append(__instance));
+    }
+}
+
 // When a module is added/removed from a machine, its performance/quality/
 // efficiency bonuses change. Force the cached tooltip to re-render so the
 // forecast shown on hover reflects the new module state immediately.

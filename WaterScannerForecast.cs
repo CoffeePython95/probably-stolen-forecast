@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TMPro;
 using UnityEngine;
 
 namespace ProductionForecast;
@@ -23,13 +24,37 @@ internal static class WaterScannerForecast
 
     internal static void Append(WaterScannerUIManager ui)
     {
-        if (ui == null || !Settings.AquascanForecast)
+        if (ui == null)
         {
             return;
         }
 
-        GameItem water = ui.currentWaterContainer;
-        if (water == null || ui.contaminantTMP == null || WaterHelper.IsEmpty(water))
+        Append(ui.currentWaterContainer, ui.contaminantTMP);
+    }
+
+    /// <summary>
+    /// The composition spectrometer (chem scanner) shows the same water readout
+    /// as the aquascan when used on a liquid container, so give it the same
+    /// overnight forecast.
+    /// </summary>
+    internal static void Append(ChemScannerUIManager ui)
+    {
+        if (ui == null)
+        {
+            return;
+        }
+
+        Append(ui.currentScannedItem, ui.contaminantTMP);
+    }
+
+    private static void Append(GameItem water, TextMeshProUGUI contaminantTMP)
+    {
+        if (!Settings.AquascanForecast)
+        {
+            return;
+        }
+
+        if (water == null || contaminantTMP == null || water.IsTag("CHEM_ITEM_TAG") || !water.IsTag("LIQUID_CONTAINER_TAG") || WaterHelper.IsEmpty(water))
         {
             return;
         }
@@ -44,7 +69,7 @@ internal static class WaterScannerForecast
         {
             Dictionary<string, long> before = ReadParts(water);
             Dictionary<string, long> after = Simulate(machine, water, before);
-            RebuildText(ui, before, after, machine);
+            RebuildText(contaminantTMP, before, after, machine);
         }
         catch (Exception ex)
         {
@@ -642,7 +667,7 @@ internal static class WaterScannerForecast
         return "Purity declining (won't reach next stage)";
     }
 
-    private static void RebuildText(WaterScannerUIManager ui, Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
+    private static void RebuildText(TextMeshProUGUI contaminantTMP, Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
     {
         long beforeTotal = Total(before);
         long afterTotal = Total(after);
@@ -685,7 +710,7 @@ internal static class WaterScannerForecast
         double afterWaterPct = afterTotal > 0 ? (double)after["water"] * 100.0 / afterTotal : 0.0;
         double waterGrowth = afterWaterPct - beforeWaterPct;
 
-        ui.contaminantTMP.text = "";
+        contaminantTMP.text = "";
         foreach (Liquid liquid in Liquid.Liquids)
         {
             long beforeAmount;
@@ -705,7 +730,7 @@ internal static class WaterScannerForecast
             bool pctChanged = Math.Abs(afterPct - beforePct) > 0.0005;
 
             string beforeVolume = WaterScannerUIManager.FormatAmount((int)beforeAmount);
-            ui.contaminantTMP.text += liquid.displayName + ": " + beforeVolume + " (" + beforePct.ToString("F2") + "%)\n";
+            contaminantTMP.text += liquid.displayName + ": " + beforeVolume + " (" + beforePct.ToString("F2") + "%)\n";
 
             string indent = new string(' ', liquid.displayName.Length + 2);
             string afterVolume = WaterScannerUIManager.FormatAmount((int)afterAmount);
@@ -716,20 +741,20 @@ internal static class WaterScannerForecast
                 ? Colorize(afterPct.ToString("F2") + "%", DirectionColor(machine, liquid.identifier, beforePct, afterPct))
                 : afterPct.ToString("F2") + "%";
 
-            ui.contaminantTMP.text += indent + afterVolumeText + " (" + afterPctText + ")\n";
+            contaminantTMP.text += indent + afterVolumeText + " (" + afterPctText + ")\n";
         }
 
         string removedText = WaterScannerUIManager.FormatAmount((int)removedUl);
         string waterGrowthText = (waterGrowth >= 0 ? "+" : "") + waterGrowth.ToString("F2") + "%";
-        ui.contaminantTMP.text += "\nSummary: removes " + removedText + " of contaminants\n";
-        ui.contaminantTMP.text += "         water content " + waterGrowthText + "\n";
+        contaminantTMP.text += "\nSummary: removes " + removedText + " of contaminants\n";
+        contaminantTMP.text += "         water content " + waterGrowthText + "\n";
 
         if (IsRas(machine))
         {
             string stageText = ProjectNextPurityStage(machine, before);
             if (stageText != null)
             {
-                ui.contaminantTMP.text += "\n" + stageText + "\n";
+                contaminantTMP.text += "\n" + stageText + "\n";
             }
         }
     }

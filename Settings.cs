@@ -51,8 +51,8 @@ internal static class Settings
             "aquascan_forecast",
             true,
             WaterSection,
-            () => "Aquascan overnight forecast",
-            () => "When the water scanner is used on water inside a hydroponic, show the projected overnight change of each substance. Green when pollutants decrease or water/mineral increase, red otherwise.");
+            () => "Scanner overnight forecast",
+            () => "When the aquascan or the composition spectrometer (chem scanner) is used on water inside a hydroponic, show the projected overnight change of each substance. Green when pollutants decrease or water/mineral increase, red otherwise.");
     }
 
     internal static bool FurnaceForecast => furnaceForecast == null || furnaceForecast.Value;
