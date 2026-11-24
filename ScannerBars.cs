@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ProductionForecast;
 
@@ -33,6 +34,11 @@ internal static class ScannerBars
     private static float sizedOriginalFont;
     private static Vector2 sizedOriginalSize;
 
+    private static RectTransform viewport;
+    private static ScrollRect scroll;
+    private static Scrollbar scrollbar;
+    private static bool scrollReady;
+
     internal static void Render(TextMeshProUGUI contaminantTMP, Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
     {
         if (contaminantTMP == null)
@@ -58,12 +64,14 @@ internal static class ScannerBars
         contaminantTMP.fontSize = TextFontSize;
 
         RectTransform rectTransform = contaminantTMP.rectTransform;
-        if (rectTransform.sizeDelta.x <= sizedOriginalSize.x)
+        if (!scrollReady && rectTransform.sizeDelta.x <= sizedOriginalSize.x)
         {
             rectTransform.sizeDelta = new Vector2(sizedOriginalSize.x + ExtraWidth, sizedOriginalSize.y);
         }
 
-        float lineWidth = rectTransform.rect.width;
+        EnsureScroll(contaminantTMP);
+
+        float lineWidth = ContentWidth(contaminantTMP);
         if (lineWidth <= 1f)
         {
             lineWidth = 260f;
@@ -71,6 +79,7 @@ internal static class ScannerBars
 
         string built = Build(contaminantTMP, before, after, lineWidth);
         contaminantTMP.text = built;
+        SizeContent(contaminantTMP);
 
         if (built != lastBuilt)
         {
@@ -81,7 +90,118 @@ internal static class ScannerBars
 
     internal static void Hide()
     {
+        TextMeshProUGUI tmp = sizedText;
         RestoreFont();
+
+        if (tmp != null)
+        {
+            SizeContent(tmp);
+        }
+    }
+
+    private static float ContentWidth(TextMeshProUGUI contaminantTMP)
+    {
+        if (scrollReady && viewport != null)
+        {
+            return Mathf.Max(40f, viewport.rect.width - 8f);
+        }
+
+        return contaminantTMP.rectTransform.rect.width;
+    }
+
+    private static void SizeContent(TextMeshProUGUI contaminantTMP)
+    {
+        if (!scrollReady || viewport == null || contaminantTMP == null)
+        {
+            return;
+        }
+
+        float width = ContentWidth(contaminantTMP);
+        float height = Mathf.Max(viewport.rect.height, contaminantTMP.preferredHeight + 4f);
+        contaminantTMP.rectTransform.sizeDelta = new Vector2(width, height);
+        contaminantTMP.rectTransform.anchoredPosition = Vector2.zero;
+    }
+
+    private static void EnsureScroll(TextMeshProUGUI contaminantTMP)
+    {
+        if (scrollReady)
+        {
+            return;
+        }
+
+        RectTransform content = contaminantTMP.rectTransform;
+        Transform parent = content.parent;
+        int sibling = content.GetSiblingIndex();
+
+        GameObject viewportObject = new GameObject("ForecastScroll", typeof(RectTransform));
+        viewportObject.layer = contaminantTMP.gameObject.layer;
+        viewport = (RectTransform)viewportObject.transform;
+        viewport.SetParent(parent, false);
+        viewport.SetSiblingIndex(sibling);
+        viewport.anchorMin = content.anchorMin;
+        viewport.anchorMax = content.anchorMax;
+        viewport.pivot = content.pivot;
+        viewport.anchoredPosition = content.anchoredPosition;
+        viewport.sizeDelta = content.sizeDelta;
+        viewportObject.AddComponent<RectMask2D>();
+
+        content.SetParent(viewport, false);
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = new Vector2(0f, 1f);
+        content.pivot = new Vector2(0f, 1f);
+        content.anchoredPosition = Vector2.zero;
+
+        scroll = viewportObject.AddComponent<ScrollRect>();
+        scroll.viewport = viewport;
+        scroll.content = content;
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 18f;
+
+        CreateScrollbar(contaminantTMP);
+
+        scrollReady = true;
+    }
+
+    private static void CreateScrollbar(TextMeshProUGUI contaminantTMP)
+    {
+        GameObject trackObject = new GameObject("ForecastScrollbar", typeof(RectTransform));
+        trackObject.layer = contaminantTMP.gameObject.layer;
+        RectTransform trackRect = (RectTransform)trackObject.transform;
+        trackRect.SetParent(viewport, false);
+        trackRect.anchorMin = new Vector2(1f, 0f);
+        trackRect.anchorMax = new Vector2(1f, 1f);
+        trackRect.pivot = new Vector2(1f, 0.5f);
+        trackRect.anchoredPosition = Vector2.zero;
+        trackRect.sizeDelta = new Vector2(6f, 0f);
+
+        Image track = trackObject.AddComponent<Image>();
+        track.color = new Color32(60, 58, 72, 255);
+        track.raycastTarget = true;
+
+        GameObject handleObject = new GameObject("Handle", typeof(RectTransform));
+        handleObject.layer = contaminantTMP.gameObject.layer;
+        RectTransform handleRect = (RectTransform)handleObject.transform;
+        handleRect.SetParent(trackRect, false);
+        handleRect.anchorMin = Vector2.zero;
+        handleRect.anchorMax = Vector2.one;
+        handleRect.offsetMin = Vector2.zero;
+        handleRect.offsetMax = Vector2.zero;
+
+        Image handle = handleObject.AddComponent<Image>();
+        handle.color = new Color32(150, 148, 168, 255);
+        handle.raycastTarget = true;
+
+        scrollbar = trackObject.AddComponent<Scrollbar>();
+        scrollbar.handleRect = handleRect;
+        scrollbar.targetGraphic = handle;
+        scrollbar.direction = Scrollbar.Direction.BottomToTop;
+        scrollbar.size = 0.5f;
+
+        scroll.verticalScrollbar = scrollbar;
+        scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+        scroll.verticalScrollbarSpacing = 0f;
     }
 
     private static void RestoreFont()
