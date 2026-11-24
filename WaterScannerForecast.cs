@@ -96,6 +96,7 @@ internal static class WaterScannerForecast
         {
             if (parent.IsTag("HYDROPONIC_MACHINE_TAG")
                 || parent.IsTag("RAS_TAG")
+                || parent.IsGameItemType("MACHINE")
                 || string.Equals(parent.identifier, "water_purifier", StringComparison.Ordinal))
             {
                 return parent;
@@ -168,7 +169,134 @@ internal static class WaterScannerForecast
             return SimulateRas(machine, water, before);
         }
 
-        return SimulatePurifier(machine, water, before);
+        if (string.Equals(machine.identifier, "water_purifier", StringComparison.Ordinal))
+        {
+            return SimulatePurifier(machine, water, before);
+        }
+
+        if (string.Equals(machine.identifier, "evaporator", StringComparison.Ordinal))
+        {
+            return SimulateEvaporator(machine, water, before);
+        }
+
+        // Any other machine: no modelled overnight change.
+        return new Dictionary<string, long>(before);
+    }
+
+    // Mirrors MachineEvaporator.onCycleEndSlotItemFunc: up to 300 mL (scaled by
+    // performance) of evaporative liquids are removed proportionally, and a
+    // quality-sized share is recovered into the distillate container (only
+    // alcohol with the solvent-recovery module).
+    private static Dictionary<string, long> SimulateEvaporator(GameItem evaporator, GameItem water, Dictionary<string, long> before)
+    {
+        Dictionary<string, long> parts = new Dictionary<string, long>(before);
+        if (!MachineHelper.CanPower(evaporator))
+        {
+            return parts;
+        }
+
+        GameSlotInventory inputSlot = MachineHelper.GetBodyStorage(evaporator, 2) as GameSlotInventory;
+        GameSlotInventory distillateSlot = MachineHelper.GetBodyStorage(evaporator, 3) as GameSlotInventory;
+        GameItem input = inputSlot?.childItem;
+        if (input == null)
+        {
+            return parts;
+        }
+
+        bool isDistillate = distillateSlot != null && distillateSlot.childItem == water;
+        Dictionary<string, long> inputParts = isDistillate ? ReadParts(input) : parts;
+
+        int perf = MachineryHelper.GetCurrentPerformanceBonus(evaporator);
+        int quality = Math.Clamp(MachineryHelper.GetCurrentQualityBonus(evaporator), 0, 100);
+        bool solventOnly = HasSolventRecoveryModule(evaporator);
+
+        float multiplier = 1f + perf / 100f;
+        if (multiplier < 0f)
+        {
+            multiplier = 0f;
+        }
+
+        long amount = (long)Math.Round(300000 * (double)multiplier);
+
+        long evaporativeTotal = 0;
+        int remaining = 0;
+        foreach (Liquid liquid in Liquid.Liquids)
+        {
+            if (!liquid.isEvaporative)
+            {
+                continue;
+            }
+
+            long a = inputParts[liquid.identifier];
+            evaporativeTotal += a;
+            if (a > 0)
+            {
+                remaining++;
+            }
+        }
+
+        if (evaporativeTotal <= 0)
+        {
+            return parts;
+        }
+
+        if (amount > evaporativeTotal)
+        {
+            amount = evaporativeTotal;
+        }
+
+        long removedSoFar = 0;
+        foreach (Liquid liquid in Liquid.Liquids)
+        {
+            if (!liquid.isEvaporative)
+            {
+                continue;
+            }
+
+            long a = inputParts[liquid.identifier];
+            if (a <= 0)
+            {
+                continue;
+            }
+
+            remaining--;
+            long removed = remaining == 0 ? amount - removedSoFar : amount * a / evaporativeTotal;
+            removed = Math.Clamp(removed, 0L, a);
+            removedSoFar += removed;
+
+            if (isDistillate)
+            {
+                long recovered = (long)Math.Round(removed * (quality / 100.0));
+                if (solventOnly && !liquid.IsLiquid("alcohol"))
+                {
+                    recovered = 0;
+                }
+
+                if (recovered > 0)
+                {
+                    parts[liquid.identifier] += recovered;
+                }
+            }
+            else
+            {
+                parts[liquid.identifier] = a - removed;
+            }
+        }
+
+        return parts;
+    }
+
+    private static bool HasSolventRecoveryModule(GameItem evaporator)
+    {
+        foreach (GameItem module in MachineHelper.GetModules(evaporator))
+        {
+            if (module != null && string.Equals(module.identifier, "evaporator_module_solvent_recovery", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Mirrors HydroponicHelper.ContinueGrowing for a single night: mineral
