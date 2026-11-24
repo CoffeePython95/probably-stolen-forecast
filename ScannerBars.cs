@@ -26,10 +26,12 @@ internal static class ScannerBars
 
     private const float TextFontSize = 11f;
     private const float BarFontSize = 15f;
+    private const float ExtraWidth = 30f;
 
     private static string lastBuilt;
     private static TextMeshProUGUI sizedText;
     private static float sizedOriginalFont;
+    private static Vector2 sizedOriginalSize;
 
     internal static void Render(TextMeshProUGUI contaminantTMP, Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
     {
@@ -50,11 +52,18 @@ internal static class ScannerBars
             RestoreFont();
             sizedText = contaminantTMP;
             sizedOriginalFont = contaminantTMP.fontSize;
+            sizedOriginalSize = contaminantTMP.rectTransform.sizeDelta;
         }
 
         contaminantTMP.fontSize = TextFontSize;
 
-        float lineWidth = contaminantTMP.rectTransform.rect.width;
+        RectTransform rectTransform = contaminantTMP.rectTransform;
+        if (rectTransform.sizeDelta.x <= sizedOriginalSize.x)
+        {
+            rectTransform.sizeDelta = new Vector2(sizedOriginalSize.x + ExtraWidth, sizedOriginalSize.y);
+        }
+
+        float lineWidth = rectTransform.rect.width;
         if (lineWidth <= 1f)
         {
             lineWidth = 260f;
@@ -83,6 +92,7 @@ internal static class ScannerBars
         }
 
         sizedText.fontSize = sizedOriginalFont;
+        sizedText.rectTransform.sizeDelta = sizedOriginalSize;
         sizedText = null;
     }
 
@@ -125,6 +135,11 @@ internal static class ScannerBars
                 ? beforePct.ToString("0.00") + " % -> " + afterPct.ToString("0.00") + " %"
                 : afterPct.ToString("0.00") + " %";
 
+            // Size the percentage column from the widest possible text (the
+            // range) so the bar length is the same whether or not this liquid
+            // changes overnight.
+            string percentMeasure = beforePct.ToString("0.00") + " % -> " + afterPct.ToString("0.00") + " %";
+
             entries.Add(new RowData
             {
                 Identifier = liquid.identifier,
@@ -137,7 +152,7 @@ internal static class ScannerBars
                 Increase = afterPct > beforePct
             });
 
-            percentWidth = Mathf.Max(percentWidth, contaminantTMP.GetPreferredValues(percent).x);
+            percentWidth = Mathf.Max(percentWidth, contaminantTMP.GetPreferredValues(percentMeasure).x);
         }
 
         float blockWidth = contaminantTMP.GetPreferredValues("\u2588").x * BarFontSize / Mathf.Max(1f, TextFontSize);
