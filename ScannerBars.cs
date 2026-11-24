@@ -6,24 +6,27 @@ using TMPro;
 namespace ProductionForecast;
 
 /// <summary>
-/// Renders the scanned liquid composition as compact text blocks: one line with
-/// the name, amounts and percentages, followed by a full-width bar. The bar is
-/// the current share in the liquid colour, the projected change in green (good)
-/// or red (bad) for its exact percentage range, and the remainder in grey.
+/// Renders the scanned liquid composition as text blocks inside the scanner's
+/// contaminantTMP: one aligned line with name, amounts and percentages, then a
+/// full-width bar. The bar is the current share in the liquid colour, the
+/// projected change in green (increase) or red (decrease), and the remainder in
+/// grey.
 /// </summary>
 internal static class ScannerBars
 {
-    private const int BarBlocks = 48;
+    private const int BarBlocks = 40;
     private const int NameColumn = 20;
     private const int ContentColumn = 28;
 
-    private const string WaterHex = "75B6B3";
-    private const string PollutantHex = "D99079";
-    private const string IngredientHex = "AD93C1";
-    private const string OtherHex = "C9BF9A";
+    private const string WaterHex = "5B8FC9";
+    private const string PollutantHex = "A87FC9";
+    private const string IngredientHex = "D6B25E";
+    private const string OtherHex = "B8A98A";
     private const string GoodHex = "6BE675";
     private const string BadHex = "FF5A5A";
-    private const string GreyHex = "5A5866";
+    private const string GreyHex = "70707E";
+
+    private static string lastBuilt;
 
     internal static void Render(TextMeshProUGUI contaminantTMP, Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
     {
@@ -37,7 +40,16 @@ internal static class ScannerBars
             contaminantTMP.enabled = true;
         }
 
-        contaminantTMP.text = Build(before, after);
+        contaminantTMP.alignment = TextAlignmentOptions.TopLeft;
+
+        string built = Build(before, after);
+        contaminantTMP.text = built;
+
+        if (built != lastBuilt)
+        {
+            lastBuilt = built;
+            ModEntry.Log.Log("[scanner-bars]\n" + built);
+        }
     }
 
     internal static void Hide()
@@ -68,28 +80,27 @@ internal static class ScannerBars
 
             string content = changed
                 ? AmountText(b, a) + " " + beforePct.ToString("0.00") + "->" + afterPct.ToString("0.00") + "%"
-                : AmountText(b, a);
+                : SingleAmount(b) + " " + beforePct.ToString("0.00") + "%";
 
-            text.Append(PadRight(liquid.displayName, NameColumn))
+            text.Append(PadRight(Truncate(liquid.displayName, NameColumn), NameColumn))
                 .Append(PadLeft(content, ContentColumn))
                 .Append('\n')
-                .Append(BuildBar(beforePct, afterPct, increase, BaseHex(liquid.identifier)))
+                .Append(BuildBar(beforePct, afterPct, changed, increase, BaseHex(liquid.identifier)))
                 .Append('\n');
         }
 
         return text.ToString();
     }
 
-    private static string BuildBar(double beforePct, double afterPct, bool increase, string baseHex)
+    private static string BuildBar(double beforePct, double afterPct, bool changed, bool increase, string baseHex)
     {
         double lower = Math.Min(beforePct, afterPct);
         double upper = Math.Max(beforePct, afterPct);
 
-        int normal = (int)Math.Floor(lower / 100.0 * BarBlocks);
-        int end = (int)Math.Round(upper / 100.0 * BarBlocks);
-        int change = end - normal;
-
-        if (Math.Abs(afterPct - beforePct) > 0.0001 && change < 1)
+        int normal = (int)Math.Round(lower / 100.0 * BarBlocks);
+        int end = changed ? (int)Math.Round(upper / 100.0 * BarBlocks) : normal;
+        int change = Math.Max(0, end - normal);
+        if (changed && change < 1)
         {
             change = 1;
         }
@@ -102,18 +113,12 @@ internal static class ScannerBars
         return Block(baseHex, normal) + Block(changeHex, change) + Block(GreyHex, grey);
     }
 
-    private static IEnumerable<Liquid> Sorted(Dictionary<string, long> amounts)
+    private static string SingleAmount(long ul)
     {
-        List<Liquid> copy = new List<Liquid>(Liquid.Liquids);
-        copy.Sort((Liquid left, Liquid right) =>
-        {
-            long a;
-            long b;
-            amounts.TryGetValue(left.identifier, out a);
-            amounts.TryGetValue(right.identifier, out b);
-            return b.CompareTo(a);
-        });
-        return copy;
+        double value;
+        string unit;
+        FormatAmount(ul, out value, out unit);
+        return value.ToString("0.##") + unit;
     }
 
     private static string AmountText(long beforeUl, long afterUl)
@@ -132,6 +137,20 @@ internal static class ScannerBars
         }
 
         return beforeValue.ToString("0.##") + beforeUnit + "->" + afterValue.ToString("0.##") + afterUnit;
+    }
+
+    private static IEnumerable<Liquid> Sorted(Dictionary<string, long> amounts)
+    {
+        List<Liquid> copy = new List<Liquid>(Liquid.Liquids);
+        copy.Sort((Liquid left, Liquid right) =>
+        {
+            long a;
+            long b;
+            amounts.TryGetValue(left.identifier, out a);
+            amounts.TryGetValue(right.identifier, out b);
+            return b.CompareTo(a);
+        });
+        return copy;
     }
 
     private static void FormatAmount(long ul, out double value, out string unit)
@@ -187,6 +206,11 @@ internal static class ScannerBars
     private static string Colorize(string text, string hex)
     {
         return "<color=#" + hex + ">" + text + "</color>";
+    }
+
+    private static string Truncate(string text, int width)
+    {
+        return text.Length <= width ? text : text.Substring(0, width);
     }
 
     private static string PadRight(string text, int width)
