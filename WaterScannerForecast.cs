@@ -29,7 +29,7 @@ internal static class WaterScannerForecast
             return;
         }
 
-        Append(ui.currentWaterContainer, ui.contaminantTMP, ui.panel);
+        Append(ui.currentWaterContainer, ui.contaminantTMP);
     }
 
     /// <summary>
@@ -44,26 +44,24 @@ internal static class WaterScannerForecast
             return;
         }
 
-        Append(ui.currentScannedItem, ui.contaminantTMP, ui.panel);
+        Append(ui.currentScannedItem, ui.contaminantTMP);
     }
 
-    private static void Append(GameItem water, TextMeshProUGUI contaminantTMP, GameObject panel)
+    private static void Append(GameItem water, TextMeshProUGUI contaminantTMP)
     {
-        if (!Settings.AquascanForecast
-            || water == null
-            || contaminantTMP == null
-            || water.IsTag("CHEM_ITEM_TAG")
-            || !water.IsTag("LIQUID_CONTAINER_TAG")
-            || WaterHelper.IsEmpty(water))
+        if (!Settings.AquascanForecast)
         {
-            BetterLiquidScannerCompat.Hide();
+            return;
+        }
+
+        if (water == null || contaminantTMP == null || water.IsTag("CHEM_ITEM_TAG") || !water.IsTag("LIQUID_CONTAINER_TAG") || WaterHelper.IsEmpty(water))
+        {
             return;
         }
 
         GameItem machine = FindMachine(water);
         if (machine == null)
         {
-            BetterLiquidScannerCompat.Hide();
             return;
         }
 
@@ -71,63 +69,12 @@ internal static class WaterScannerForecast
         {
             Dictionary<string, long> before = ReadParts(water);
             Dictionary<string, long> after = Simulate(machine, water, before);
-
-            // The "Better Liquid Scanner" mod replaces the composition text and
-            // disables contaminantTMP, so a separate overlay is used to keep the
-            // forecast visible next to its composition bars.
-            if (BetterLiquidScannerCompat.IsActive(panel))
-            {
-                BetterLiquidScannerCompat.Show(panel, contaminantTMP, BuildCompactSummary(before, after, machine));
-                return;
-            }
-
-            BetterLiquidScannerCompat.Hide();
             RebuildText(contaminantTMP, before, after, machine);
         }
         catch (Exception ex)
         {
             ModEntry.Log.Warning("Aquascan overnight forecast failed: " + ex);
         }
-    }
-
-    private static string BuildCompactSummary(Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
-    {
-        long beforeTotal = Total(before);
-        long afterTotal = Total(after);
-
-        long removedUl = 0;
-        foreach (KeyValuePair<string, long> pair in before)
-        {
-            if (pair.Key == "water")
-            {
-                continue;
-            }
-
-            long a;
-            after.TryGetValue(pair.Key, out a);
-            if (a < pair.Value)
-            {
-                removedUl += pair.Value - a;
-            }
-        }
-
-        double beforeWaterPct = beforeTotal > 0 ? (double)before["water"] * 100.0 / beforeTotal : 0.0;
-        double afterWaterPct = afterTotal > 0 ? (double)after["water"] * 100.0 / afterTotal : 0.0;
-        double waterGrowth = afterWaterPct - beforeWaterPct;
-        string growthText = (waterGrowth >= 0 ? "+" : "") + waterGrowth.ToString("F2") + "%";
-
-        string text = "Forecast: removes " + WaterScannerUIManager.FormatAmount((int)removedUl) + " of contaminants\nwater " + growthText;
-
-        if (IsRas(machine))
-        {
-            string stage = ProjectNextPurityStage(machine, before);
-            if (stage != null)
-            {
-                text += "\n" + stage;
-            }
-        }
-
-        return text;
     }
 
     /// <summary>Finds the hydroponic, purifier or aquaculture (RAS) the scanned water sits in, if any.</summary>
