@@ -14,9 +14,9 @@ namespace ProductionForecast;
 /// </summary>
 internal static class ScannerBars
 {
-    private const int BarBlocks = 40;
+    private const int BarBlocks = 42;
     private const int NameColumn = 20;
-    private const int ContentColumn = 28;
+    private const int ContentColumn = 36;
 
     private const string WaterHex = "5B8FC9";
     private const string PollutantHex = "A87FC9";
