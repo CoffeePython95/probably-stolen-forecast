@@ -283,6 +283,8 @@ internal static class FurnaceForecast
         return consumed;
     }
 
+    private static readonly UnityEngine.Color DarkColor = MetaHelper.HexToColor("000000", 0.4f);
+
     private static void Darken(GameItem item)
     {
         if (item == null)
@@ -290,7 +292,13 @@ internal static class FurnaceForecast
             return;
         }
 
-        item.getItemSpriteModifierForItemFunc = (GameItem self) => new List<ItemSpriteModifier>
+        item.getItemSpriteModifierForItemFunc = DarkModifier;
+        item.Validate();
+    }
+
+    private static List<ItemSpriteModifier> DarkModifier(GameItem self)
+    {
+        return new List<ItemSpriteModifier>
         {
             new ItemSpriteModifier(
                 RenderHandler.LoadFromAtlas(self.spriteAtlasPath, self.spritePath),
@@ -299,9 +307,8 @@ internal static class FurnaceForecast
                 isFlipped: false,
                 0,
                 haveMask: false,
-                MetaHelper.HexToColor("000000", 0.4f))
+                DarkColor)
         };
-        item.Validate();
     }
 
     private static void ClearDark(GameItem item)
