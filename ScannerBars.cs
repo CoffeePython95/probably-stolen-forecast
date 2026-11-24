@@ -13,7 +13,9 @@ namespace ProductionForecast;
 /// </summary>
 internal static class ScannerBars
 {
-    private const int BarBlocks = 40;
+    private const int BarBlocks = 48;
+    private const int NameColumn = 20;
+    private const int ContentColumn = 28;
 
     private const string WaterHex = "75B6B3";
     private const string PollutantHex = "D99079";
@@ -35,14 +37,14 @@ internal static class ScannerBars
             contaminantTMP.enabled = true;
         }
 
-        contaminantTMP.text = Build(before, after, machine);
+        contaminantTMP.text = Build(before, after);
     }
 
     internal static void Hide()
     {
     }
 
-    private static string Build(Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
+    private static string Build(Dictionary<string, long> before, Dictionary<string, long> after)
     {
         long beforeTotal = Total(before);
         long afterTotal = Total(after);
@@ -61,24 +63,24 @@ internal static class ScannerBars
 
             double beforePct = beforeTotal > 0 ? (double)b * 100.0 / beforeTotal : 0.0;
             double afterPct = afterTotal > 0 ? (double)a * 100.0 / afterTotal : 0.0;
-            bool good = (a > b) == WaterScannerForecast.IsIncreaseGood(machine, liquid.identifier);
+            bool changed = b != a || Math.Abs(afterPct - beforePct) > 0.0001;
+            bool increase = afterPct > beforePct;
 
-            text.Append(liquid.displayName)
-                .Append(' ')
-                .Append(AmountText(b, a))
-                .Append(' ')
-                .Append(beforePct.ToString("0.00"))
-                .Append("->")
-                .Append(afterPct.ToString("0.00"))
-                .Append("%\n")
-                .Append(BuildBar(beforePct, afterPct, good, BaseHex(liquid.identifier)))
+            string content = changed
+                ? AmountText(b, a) + " " + beforePct.ToString("0.00") + "->" + afterPct.ToString("0.00") + "%"
+                : AmountText(b, a);
+
+            text.Append(PadRight(liquid.displayName, NameColumn))
+                .Append(PadLeft(content, ContentColumn))
+                .Append('\n')
+                .Append(BuildBar(beforePct, afterPct, increase, BaseHex(liquid.identifier)))
                 .Append('\n');
         }
 
         return text.ToString();
     }
 
-    private static string BuildBar(double beforePct, double afterPct, bool good, string baseHex)
+    private static string BuildBar(double beforePct, double afterPct, bool increase, string baseHex)
     {
         double lower = Math.Min(beforePct, afterPct);
         double upper = Math.Max(beforePct, afterPct);
@@ -96,7 +98,7 @@ internal static class ScannerBars
         change = Math.Clamp(change, 0, BarBlocks - normal);
         int grey = BarBlocks - normal - change;
 
-        string changeHex = good ? GoodHex : BadHex;
+        string changeHex = increase ? GoodHex : BadHex;
         return Block(baseHex, normal) + Block(changeHex, change) + Block(GreyHex, grey);
     }
 
@@ -185,6 +187,16 @@ internal static class ScannerBars
     private static string Colorize(string text, string hex)
     {
         return "<color=#" + hex + ">" + text + "</color>";
+    }
+
+    private static string PadRight(string text, int width)
+    {
+        return text.Length >= width ? text : text + new string(' ', width - text.Length);
+    }
+
+    private static string PadLeft(string text, int width)
+    {
+        return text.Length >= width ? text : new string(' ', width - text.Length) + text;
     }
 
     private static bool IsPollutant(string id)

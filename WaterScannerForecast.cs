@@ -22,6 +22,8 @@ internal static class WaterScannerForecast
 
     private static readonly HashSet<string> PurifierRemovedLast = new HashSet<string> { "mineral", "chemical_contaminant", "heavy_metal" };
 
+    private static string lastDiag;
+
     internal static void Append(WaterScannerUIManager ui)
     {
         if (ui == null)
@@ -60,17 +62,15 @@ internal static class WaterScannerForecast
             return;
         }
 
-        GameItem machine = FindMachine(water);
-        if (machine == null)
-        {
-            ScannerBars.Hide();
-            return;
-        }
-
         try
         {
+            GameItem machine = FindMachine(water);
             Dictionary<string, long> before = ReadParts(water);
-            Dictionary<string, long> after = Simulate(machine, water, before);
+            Dictionary<string, long> after = machine != null
+                ? Simulate(machine, water, before)
+                : new Dictionary<string, long>(before);
+
+            LogDiagnostics(water, machine, before, after);
 
             if (Settings.ScannerBars)
             {
@@ -85,6 +85,41 @@ internal static class WaterScannerForecast
         catch (Exception ex)
         {
             ModEntry.Log.Warning("Aquascan overnight forecast failed: " + ex);
+        }
+    }
+
+    /// <summary>
+    /// Diagnostic: logs the captured composition (and the machine it was found
+    /// in) once per distinct scan, so missing liquids can be investigated from
+    /// the player log.
+    /// </summary>
+    private static void LogDiagnostics(GameItem water, GameItem machine, Dictionary<string, long> before, Dictionary<string, long> after)
+    {
+        try
+        {
+            List<string> parts = new List<string>();
+            foreach (KeyValuePair<string, long> pair in before)
+            {
+                if (pair.Value > 0)
+                {
+                    parts.Add(pair.Key + "=" + pair.Value);
+                }
+            }
+
+            string key = (water != null ? water.identifier : "?") + "|" +
+                         (machine != null ? machine.identifier : "-") + "|" +
+                         string.Join(",", parts.ToArray());
+            if (key == lastDiag)
+            {
+                return;
+            }
+
+            lastDiag = key;
+            ModEntry.Log.Log("[scanner] " + key);
+        }
+        catch
+        {
+            // Diagnostics must never break the scanner.
         }
     }
 
