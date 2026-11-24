@@ -90,15 +90,58 @@ internal static class ScannerBars
 
             text.Append(liquid.displayName)
                 .Append(' ')
-                .Append(beforePct.ToString("0.0"))
-                .Append("% -> ")
-                .Append(Colorize(afterPct.ToString("0.0") + "%", changeHex))
+                .Append(AmountText(b, a, changeHex))
                 .Append(' ')
                 .Append(bar)
                 .Append('\n');
         }
 
         return text.ToString();
+    }
+
+    private static string AmountText(long beforeUl, long afterUl, string changeHex)
+    {
+        double beforeValue;
+        string beforeUnit;
+        FormatAmount(beforeUl, out beforeValue, out beforeUnit);
+
+        double afterValue;
+        string afterUnit;
+        FormatAmount(afterUl, out afterValue, out afterUnit);
+
+        if (beforeUnit == afterUnit)
+        {
+            return beforeValue.ToString("0.##")
+                + " -> "
+                + Colorize(afterValue.ToString("0.##"), changeHex)
+                + " "
+                + beforeUnit;
+        }
+
+        return beforeValue.ToString("0.##")
+            + " "
+            + beforeUnit
+            + " -> "
+            + Colorize(afterValue.ToString("0.##") + " " + afterUnit, changeHex);
+    }
+
+    private static void FormatAmount(long ul, out double value, out string unit)
+    {
+        if (ul >= 1000000L)
+        {
+            value = ul / 1000000.0;
+            unit = "L";
+        }
+        else if (ul >= 1000L)
+        {
+            value = ul / 1000.0;
+            unit = "mL";
+        }
+        else
+        {
+            value = ul;
+            unit = "uL";
+        }
     }
 
     private static IEnumerable<Liquid> Sorted(List<Liquid> liquids, Dictionary<string, long> amounts)
