@@ -67,7 +67,7 @@ if (Test-Path $dist) {
 }
 
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
-Copy-Item $assembly $dist
+Copy-Item $assembly (Join-Path $dist "Forecast.dll")
 Copy-Item $manifestPath $dist
 
 Write-Host "Package: $dist"

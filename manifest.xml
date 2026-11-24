@@ -12,7 +12,7 @@
 
   <Prerequisites />
   <Assemblies>
-    <Assembly>ProductionForecast.dll</Assembly>
+    <Assembly>Forecast.dll</Assembly>
   </Assemblies>
   <Capabilities />
 </Manifest>
