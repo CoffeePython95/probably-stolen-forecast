@@ -33,6 +33,7 @@ internal static class ScannerBars
     private static TextMeshProUGUI sizedText;
     private static float sizedOriginalFont;
     private static Vector2 sizedOriginalSize;
+    private static bool sizedOriginalAutoSize;
 
     private static RectTransform viewport;
     private static ScrollRect scroll;
@@ -59,8 +60,12 @@ internal static class ScannerBars
             sizedText = contaminantTMP;
             sizedOriginalFont = contaminantTMP.fontSize;
             sizedOriginalSize = contaminantTMP.rectTransform.sizeDelta;
+            sizedOriginalAutoSize = contaminantTMP.enableAutoSizing;
         }
 
+        // Keep a fixed readable size; with scrolling enabled the content must not
+        // be auto-shrunk to fit the box.
+        contaminantTMP.enableAutoSizing = false;
         contaminantTMP.fontSize = TextFontSize;
 
         RectTransform rectTransform = contaminantTMP.rectTransform;
@@ -212,6 +217,7 @@ internal static class ScannerBars
         }
 
         sizedText.fontSize = sizedOriginalFont;
+        sizedText.enableAutoSizing = sizedOriginalAutoSize;
         sizedText.rectTransform.sizeDelta = sizedOriginalSize;
         sizedText = null;
     }
