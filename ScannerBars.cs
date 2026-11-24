@@ -1,62 +1,35 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace ProductionForecast;
 
 /// <summary>
-/// Renders the scanned liquid composition as compact UI rows: the liquid name on
-/// the left, the amounts on the right, and a full-width bar with the percentage
-/// drawn inside it. The bar is the current share in the liquid colour, the
-/// projected change in green (increase) or red (decrease), and the remainder in
-/// grey. Rendered as its own widget so the text can be small and the bar tall.
+/// Renders the scanned liquid composition as text blocks inside the scanner's
+/// contaminantTMP: one aligned line with name, amounts and percentages, then a
+/// bar that fills the same width. The bar is the current share in the liquid
+/// colour, the projected change in green (increase) or red (decrease), and the
+/// remainder in grey. Widths are measured from the TMP font so the bar and the
+/// right-aligned values share the same right edge.
 /// </summary>
 internal static class ScannerBars
 {
-    private static readonly Color TrackGrey = new Color32(112, 112, 126, 255);
-    private static readonly Color WaterColor = new Color32(91, 143, 201, 255);
-    private static readonly Color PollutantColor = new Color32(168, 127, 201, 255);
-    private static readonly Color IngredientColor = new Color32(214, 178, 94, 255);
-    private static readonly Color OtherColor = new Color32(184, 169, 138, 255);
-    private static readonly Color GoodColor = new Color32(107, 230, 117, 255);
-    private static readonly Color BadColor = new Color32(255, 90, 90, 255);
-    private static readonly Color InsideColor = new Color32(240, 240, 248, 255);
+    private const string WaterHex = "5B8FC9";
+    private const string PollutantHex = "A87FC9";
+    private const string IngredientHex = "D6B25E";
+    private const string OtherHex = "B8A98A";
+    private const string GoodHex = "6BE675";
+    private const string BadHex = "FF5A5A";
+    private const string GreyHex = "70707E";
 
-    private const float RowHeight = 34f;
-    private const float TextHeight = 14f;
-    private const float BarTop = -17f;
-    private const float BarHeight = 14f;
-    private const float NameFont = 10f;
-    private const float ValueFont = 10f;
-    private const float InsideFont = 9f;
+    private const float TextFontSize = 11f;
+    private const float BarFontSize = 15f;
 
-    private sealed class Row
-    {
-        public RectTransform Root;
-        public TextMeshProUGUI Name;
-        public TextMeshProUGUI Value;
-        public RectTransform Track;
-        public Image Normal;
-        public Image Change;
-        public TextMeshProUGUI Inside;
-    }
-
-    private sealed class Entry
-    {
-        public string Identifier;
-        public string Name;
-        public long Before;
-        public long After;
-    }
-
-    private static RectTransform container;
-    private static TextMeshProUGUI template;
-    private static TextMeshProUGUI hiddenText;
-    private static bool hiddenTextWasEnabled;
-    private static readonly List<Row> rows = new List<Row>();
-    private static string lastDiag;
+    private static string lastBuilt;
+    private static TextMeshProUGUI sizedText;
+    private static float sizedOriginalFont;
 
     internal static void Render(TextMeshProUGUI contaminantTMP, Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
     {
@@ -65,100 +38,72 @@ internal static class ScannerBars
             return;
         }
 
-        List<Entry> entries = BuildEntries(before, after);
-        if (entries.Count == 0)
+        if (!contaminantTMP.enabled)
         {
-            Hide();
-            return;
+            contaminantTMP.enabled = true;
         }
 
-        Ensure(contaminantTMP);
-        if (container == null)
+        contaminantTMP.alignment = TextAlignmentOptions.TopLeft;
+
+        if (sizedText != contaminantTMP)
         {
-            return;
+            RestoreFont();
+            sizedText = contaminantTMP;
+            sizedOriginalFont = contaminantTMP.fontSize;
         }
 
-        HideText(contaminantTMP);
-        container.gameObject.SetActive(true);
+        contaminantTMP.fontSize = TextFontSize;
 
-        long beforeTotal = Total(before);
-        long afterTotal = Total(after);
-
-        float width = container.rect.width;
-        if (width <= 1f)
+        float lineWidth = contaminantTMP.rectTransform.rect.width;
+        if (lineWidth <= 1f)
         {
-            width = 240f;
+            lineWidth = 260f;
         }
 
-        while (rows.Count < entries.Count)
+        float blockWidth = contaminantTMP.GetPreferredValues("\u2588").x;
+        if (blockWidth <= 0.1f)
         {
-            rows.Add(CreateRow());
+            blockWidth = 6f;
         }
 
-        for (int i = 0; i < rows.Count; i++)
+        // The bar is drawn at BarFontSize, so rescale the block width from the
+        // text font size to keep it filling the same line width.
+        float scaledBlockWidth = blockWidth * BarFontSize / Mathf.Max(1f, TextFontSize);
+        int barBlocks = Mathf.Max(8, Mathf.FloorToInt((lineWidth - 2f) / Mathf.Max(0.1f, scaledBlockWidth)));
+
+        string built = Build(contaminantTMP, before, after, barBlocks, lineWidth);
+        contaminantTMP.text = built;
+
+        if (built != lastBuilt)
         {
-            Row row = rows[i];
-            bool visible = i < entries.Count;
-            row.Root.gameObject.SetActive(visible);
-            if (!visible)
-            {
-                continue;
-            }
-
-            Entry entry = entries[i];
-            double beforePct = beforeTotal > 0 ? (double)entry.Before * 100.0 / beforeTotal : 0.0;
-            double afterPct = afterTotal > 0 ? (double)entry.After * 100.0 / afterTotal : 0.0;
-            bool changed = entry.Before != entry.After || Math.Abs(afterPct - beforePct) > 0.0001;
-            bool increase = afterPct > beforePct;
-
-            float y = -i * RowHeight;
-            SetTopLeft(row.Root, 0f, y, width, RowHeight);
-            SetTopLeft(row.Name.rectTransform, 0f, 0f, width * 0.55f, TextHeight);
-            SetTopLeft(row.Value.rectTransform, width * 0.55f, 0f, width * 0.45f, TextHeight);
-            SetTopLeft(row.Track, 0f, BarTop, width, BarHeight);
-
-            row.Name.fontSize = NameFont;
-            row.Name.color = BaseColor(entry.Identifier);
-            row.Name.text = entry.Name;
-
-            row.Value.fontSize = ValueFont;
-            row.Value.color = BaseColor(entry.Identifier);
-            row.Value.text = changed ? AmountText(entry.Before, entry.After) : SingleAmount(entry.Before);
-
-            row.Normal.color = BaseColor(entry.Identifier);
-            SetSegment(row.Normal.rectTransform, 0f, (float)(Math.Min(beforePct, afterPct) / 100.0));
-            row.Change.color = increase ? GoodColor : BadColor;
-            SetSegment(row.Change.rectTransform, (float)(Math.Min(beforePct, afterPct) / 100.0), (float)(Math.Max(beforePct, afterPct) / 100.0));
-
-            row.Inside.fontSize = InsideFont;
-            row.Inside.color = InsideColor;
-            row.Inside.text = changed
-                ? beforePct.ToString("0.00") + "->" + afterPct.ToString("0.00") + "%"
-                : afterPct.ToString("0.00") + "%";
-        }
-
-        string key = entries.Count + "|" + (entries[0] != null ? entries[0].Identifier : "?") + "|" + container.rect;
-        if (key != lastDiag)
-        {
-            lastDiag = key;
-            ModEntry.Log.Log("[scanner-bars] rect=" + container.rect + " entries=" + entries.Count + " first=" + (entries[0] != null ? entries[0].Identifier : "?") + " firstY=" + rows[0].Root.anchoredPosition);
+            lastBuilt = built;
+            ModEntry.Log.Log("[scanner-bars]\n" + built);
         }
     }
 
     internal static void Hide()
     {
-        if (container != null)
-        {
-            container.gameObject.SetActive(false);
-        }
-
-        RestoreText();
+        RestoreFont();
     }
 
-    private static List<Entry> BuildEntries(Dictionary<string, long> before, Dictionary<string, long> after)
+    private static void RestoreFont()
     {
-        List<Entry> entries = new List<Entry>();
-        foreach (Liquid liquid in Liquid.Liquids)
+        if (sizedText == null)
+        {
+            return;
+        }
+
+        sizedText.fontSize = sizedOriginalFont;
+        sizedText = null;
+    }
+
+    private static string Build(TextMeshProUGUI contaminantTMP, Dictionary<string, long> before, Dictionary<string, long> after, int barBlocks, float lineWidth)
+    {
+        long beforeTotal = Total(before);
+        long afterTotal = Total(after);
+
+        StringBuilder text = new StringBuilder();
+        foreach (Liquid liquid in Sorted(after))
         {
             long b;
             long a;
@@ -169,16 +114,50 @@ internal static class ScannerBars
                 continue;
             }
 
-            entries.Add(new Entry { Identifier = liquid.identifier, Name = liquid.displayName, Before = b, After = a });
+            double beforePct = beforeTotal > 0 ? (double)b * 100.0 / beforeTotal : 0.0;
+            double afterPct = afterTotal > 0 ? (double)a * 100.0 / afterTotal : 0.0;
+            bool changed = b != a || Math.Abs(afterPct - beforePct) > 0.0001;
+            bool increase = afterPct > beforePct;
+
+            string content = changed
+                ? AmountText(b, a) + " " + beforePct.ToString("0.00") + "->" + afterPct.ToString("0.00") + "%"
+                : SingleAmount(b) + " " + beforePct.ToString("0.00") + "%";
+
+            Vector2 contentSize = contaminantTMP.GetPreferredValues(content);
+            float posPct = Mathf.Clamp((lineWidth - contentSize.x) / lineWidth * 100f, 0f, 100f);
+
+            text.Append(liquid.displayName)
+                .Append("<pos=").Append(posPct.ToString("0.0")).Append("%>")
+                .Append(content)
+                .Append('\n')
+                .Append("<size=").Append(BarFontSize.ToString("0")).Append(">")
+                .Append(BuildBar(beforePct, afterPct, changed, increase, BaseHex(liquid.identifier), barBlocks))
+                .Append("</size>")
+                .Append('\n');
         }
 
-        entries.Sort((Entry left, Entry right) =>
-        {
-            int byAfter = right.After.CompareTo(left.After);
-            return byAfter != 0 ? byAfter : right.Before.CompareTo(left.Before);
-        });
+        return text.ToString();
+    }
 
-        return entries;
+    private static string BuildBar(double beforePct, double afterPct, bool changed, bool increase, string baseHex, int barBlocks)
+    {
+        double lower = Math.Min(beforePct, afterPct);
+        double upper = Math.Max(beforePct, afterPct);
+
+        int normal = (int)Math.Round(lower / 100.0 * barBlocks);
+        int end = changed ? (int)Math.Round(upper / 100.0 * barBlocks) : normal;
+        int change = Math.Max(0, end - normal);
+        if (changed && change < 1)
+        {
+            change = 1;
+        }
+
+        normal = Math.Clamp(normal, lower > 0.0001 ? 1 : 0, barBlocks);
+        change = Math.Clamp(change, 0, barBlocks - normal);
+        int grey = barBlocks - normal - change;
+
+        string changeHex = increase ? GoodHex : BadHex;
+        return Block(baseHex, normal) + Block(changeHex, change) + Block(GreyHex, grey);
     }
 
     private static string SingleAmount(long ul)
@@ -205,6 +184,20 @@ internal static class ScannerBars
         }
 
         return beforeValue.ToString("0.##") + beforeUnit + "->" + afterValue.ToString("0.##") + afterUnit;
+    }
+
+    private static IEnumerable<Liquid> Sorted(Dictionary<string, long> amounts)
+    {
+        List<Liquid> copy = new List<Liquid>(Liquid.Liquids);
+        copy.Sort((Liquid left, Liquid right) =>
+        {
+            long a;
+            long b;
+            amounts.TryGetValue(left.identifier, out a);
+            amounts.TryGetValue(right.identifier, out b);
+            return b.CompareTo(a);
+        });
+        return copy;
     }
 
     private static void FormatAmount(long ul, out double value, out string unit)
@@ -237,19 +230,29 @@ internal static class ScannerBars
         return total;
     }
 
-    private static Color BaseColor(string id)
+    private static string BaseHex(string id)
     {
         if (id == "water")
         {
-            return WaterColor;
+            return WaterHex;
         }
 
         if (IsPollutant(id))
         {
-            return PollutantColor;
+            return PollutantHex;
         }
 
-        return IsIngredient(id) ? IngredientColor : OtherColor;
+        return IsIngredient(id) ? IngredientHex : OtherHex;
+    }
+
+    private static string Block(string hex, int count)
+    {
+        return count > 0 ? Colorize(new string('\u2588', count), hex) : "";
+    }
+
+    private static string Colorize(string text, string hex)
+    {
+        return "<color=#" + hex + ">" + text + "</color>";
     }
 
     private static bool IsPollutant(string id)
@@ -290,154 +293,5 @@ internal static class ScannerBars
             default:
                 return false;
         }
-    }
-
-    private static void SetSegment(RectTransform rect, float from, float to)
-    {
-        rect.anchorMin = new Vector2(Mathf.Clamp01(from), 0f);
-        rect.anchorMax = new Vector2(Mathf.Clamp01(to), 1f);
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-    }
-
-    private static void SetTopLeft(RectTransform rect, float x, float y, float width, float height)
-    {
-        rect.anchorMin = new Vector2(0f, 1f);
-        rect.anchorMax = new Vector2(0f, 1f);
-        rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = new Vector2(x, y);
-        rect.sizeDelta = new Vector2(width, height);
-    }
-
-    private static void Ensure(TextMeshProUGUI contaminantTMP)
-    {
-        if (container != null && template == contaminantTMP)
-        {
-            return;
-        }
-
-        Destroy();
-
-        template = contaminantTMP;
-        RectTransform source = contaminantTMP.rectTransform;
-
-        GameObject go = new GameObject("ForecastCompositionBars", typeof(RectTransform));
-        go.layer = contaminantTMP.gameObject.layer;
-        container = (RectTransform)go.transform;
-        container.SetParent(source.parent, false);
-        container.anchorMin = source.anchorMin;
-        container.anchorMax = source.anchorMax;
-        container.pivot = source.pivot;
-        container.anchoredPosition = source.anchoredPosition;
-        container.sizeDelta = source.sizeDelta;
-        container.SetSiblingIndex(source.GetSiblingIndex() + 1);
-    }
-
-    private static Row CreateRow()
-    {
-        GameObject rootObject = new GameObject("Row", typeof(RectTransform));
-        rootObject.layer = template.gameObject.layer;
-        RectTransform root = (RectTransform)rootObject.transform;
-        root.SetParent(container, false);
-        SetTopLeft(root, 0f, 0f, 100f, RowHeight);
-
-        Row row = new Row { Root = root };
-        row.Name = CreateText(root, "Name", TextAlignmentOptions.MidlineLeft);
-        row.Value = CreateText(root, "Value", TextAlignmentOptions.MidlineRight);
-
-        GameObject trackObject = new GameObject("Track", typeof(RectTransform));
-        trackObject.layer = template.gameObject.layer;
-        row.Track = (RectTransform)trackObject.transform;
-        row.Track.SetParent(root, false);
-        Image track = trackObject.AddComponent<Image>();
-        track.color = TrackGrey;
-        track.raycastTarget = false;
-
-        row.Normal = CreateImage(row.Track, "Normal");
-        row.Change = CreateImage(row.Track, "Change");
-
-        row.Inside = CreateText(row.Track, "Inside", TextAlignmentOptions.Center);
-        Stretch(row.Inside.rectTransform);
-
-        rows.Add(row);
-        return row;
-    }
-
-    private static TextMeshProUGUI CreateText(RectTransform parent, string name, TextAlignmentOptions alignment)
-    {
-        GameObject go = new GameObject(name, typeof(RectTransform));
-        go.layer = template.gameObject.layer;
-        RectTransform rect = (RectTransform)go.transform;
-        rect.SetParent(parent, false);
-        SetTopLeft(rect, 0f, 0f, 100f, TextHeight);
-
-        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
-        text.font = template.font;
-        text.fontSharedMaterial = template.fontSharedMaterial;
-        text.enableAutoSizing = false;
-        text.enableWordWrapping = false;
-        text.overflowMode = TextOverflowModes.Overflow;
-        text.richText = false;
-        text.raycastTarget = false;
-        text.alignment = alignment;
-        text.color = template.color;
-        return text;
-    }
-
-    private static Image CreateImage(RectTransform parent, string name)
-    {
-        GameObject go = new GameObject(name, typeof(RectTransform));
-        go.layer = template.gameObject.layer;
-        RectTransform rect = (RectTransform)go.transform;
-        rect.SetParent(parent, false);
-
-        Image image = go.AddComponent<Image>();
-        image.raycastTarget = false;
-        return image;
-    }
-
-    private static void Stretch(RectTransform rect)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-    }
-
-    private static void HideText(TextMeshProUGUI contaminantTMP)
-    {
-        if (hiddenText != contaminantTMP)
-        {
-            RestoreText();
-            hiddenText = contaminantTMP;
-            hiddenTextWasEnabled = contaminantTMP.enabled;
-        }
-
-        contaminantTMP.enabled = false;
-    }
-
-    private static void RestoreText()
-    {
-        if (hiddenText == null)
-        {
-            return;
-        }
-
-        hiddenText.enabled = hiddenTextWasEnabled;
-        hiddenText = null;
-    }
-
-    private static void Destroy()
-    {
-        RestoreText();
-
-        if (container != null)
-        {
-            UnityEngine.Object.Destroy(container.gameObject);
-        }
-
-        container = null;
-        template = null;
-        rows.Clear();
     }
 }
