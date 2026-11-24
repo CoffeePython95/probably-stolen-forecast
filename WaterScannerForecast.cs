@@ -49,19 +49,21 @@ internal static class WaterScannerForecast
 
     private static void Append(GameItem water, TextMeshProUGUI contaminantTMP)
     {
-        if (!Settings.AquascanForecast)
+        if (!Settings.AquascanForecast
+            || water == null
+            || contaminantTMP == null
+            || water.IsTag("CHEM_ITEM_TAG")
+            || !water.IsTag("LIQUID_CONTAINER_TAG")
+            || WaterHelper.IsEmpty(water))
         {
-            return;
-        }
-
-        if (water == null || contaminantTMP == null || water.IsTag("CHEM_ITEM_TAG") || !water.IsTag("LIQUID_CONTAINER_TAG") || WaterHelper.IsEmpty(water))
-        {
+            ScannerBars.Hide();
             return;
         }
 
         GameItem machine = FindMachine(water);
         if (machine == null)
         {
+            ScannerBars.Hide();
             return;
         }
 
@@ -69,7 +71,16 @@ internal static class WaterScannerForecast
         {
             Dictionary<string, long> before = ReadParts(water);
             Dictionary<string, long> after = Simulate(machine, water, before);
-            RebuildText(contaminantTMP, before, after, machine);
+
+            if (Settings.ScannerBars)
+            {
+                ScannerBars.Render(contaminantTMP, before, after, machine);
+            }
+            else
+            {
+                ScannerBars.Hide();
+                RebuildText(contaminantTMP, before, after, machine);
+            }
         }
         catch (Exception ex)
         {
@@ -770,6 +781,22 @@ internal static class WaterScannerForecast
     }
 
     /// <summary>
+    /// Whether an increase of the given liquid is beneficial for the machine.
+    /// For a hydroponic, water/mineral increase is good; for a purifier or
+    /// aquaculture system, water increase is good and contaminant increase is
+    /// bad.
+    /// </summary>
+    internal static bool IsIncreaseGood(GameItem machine, string id)
+    {
+        if (IsHydroponic(machine))
+        {
+            return id == "water" || id == "mineral";
+        }
+
+        return id == "water";
+    }
+
+    /// <summary>
     /// Returns the colour for a value's change direction (only called when the
     /// value actually changed). For a hydroponic, water/mineral increase and
     /// pollutant decrease are good; for a purifier, water increase and
@@ -777,19 +804,7 @@ internal static class WaterScannerForecast
     /// </summary>
     private static string DirectionColor(GameItem machine, string id, double before, double after)
     {
-        if (IsHydroponic(machine))
-        {
-            bool waterOrMineral = id == "water" || id == "mineral";
-            bool good = waterOrMineral ? after > before : after < before;
-            return good ? GreenHex : RedHex;
-        }
-
-        // Purifier: water increase is good; contaminant removal is good.
-        if (id == "water")
-        {
-            return after > before ? GreenHex : RedHex;
-        }
-
-        return after < before ? GreenHex : RedHex;
+        bool good = (after > before) == IsIncreaseGood(machine, id);
+        return good ? GreenHex : RedHex;
     }
 }

@@ -15,6 +15,7 @@ internal static class Settings
     private static ConfigEntry<bool> fridgeForecast;
     private static ConfigEntry<bool> waterTesting;
     private static ConfigEntry<bool> aquascanForecast;
+    private static ConfigEntry<bool> scannerBars;
 
     internal static void Initialize()
     {
@@ -61,6 +62,13 @@ internal static class Settings
             WaterSection,
             () => "Scanner overnight forecast",
             () => "When the aquascan or the composition spectrometer (chem scanner) is used on water inside a hydroponic, show the projected overnight change of each substance. Green when pollutants decrease or water/mineral increase, red otherwise.");
+
+        scannerBars = config.Define(
+            "scanner_bars",
+            true,
+            WaterSection,
+            () => "Composition bars",
+            () => "Show the scanned liquid composition as bars. The part of the bar that changes overnight is coloured green (good) or red (bad), with a length proportional to the projected change.");
     }
 
     internal static bool FurnaceForecast => furnaceForecast == null || furnaceForecast.Value;
@@ -74,4 +82,6 @@ internal static class Settings
     internal static bool WaterTesting => waterTesting == null || waterTesting.Value;
 
     internal static bool AquascanForecast => aquascanForecast == null || aquascanForecast.Value;
+
+    internal static bool ScannerBars => scannerBars == null || scannerBars.Value;
 }
