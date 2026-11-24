@@ -34,6 +34,24 @@ internal static class ScannerBars
     private static float sizedOriginalFont;
     private static Vector2 sizedOriginalSize;
     private static bool sizedOriginalAutoSize;
+    private static readonly Dictionary<string, float> widthCache = new Dictionary<string, float>();
+
+    private static float MeasureWidth(TextMeshProUGUI contaminantTMP, string content)
+    {
+        if (widthCache.TryGetValue(content, out float cached))
+        {
+            return cached;
+        }
+
+        if (widthCache.Count > 512)
+        {
+            widthCache.Clear();
+        }
+
+        float width = contaminantTMP.GetPreferredValues(content).x;
+        widthCache[content] = width;
+        return width;
+    }
 
     private static RectTransform viewport;
     private static ScrollRect scroll;
@@ -279,10 +297,10 @@ internal static class ScannerBars
                 Increase = afterPct > beforePct
             });
 
-            percentWidth = Mathf.Max(percentWidth, contaminantTMP.GetPreferredValues(percentMeasure).x);
+            percentWidth = Mathf.Max(percentWidth, MeasureWidth(contaminantTMP, percentMeasure));
         }
 
-        float blockWidth = contaminantTMP.GetPreferredValues("\u2588").x * BarFontSize / Mathf.Max(1f, TextFontSize);
+        float blockWidth = MeasureWidth(contaminantTMP, "\u2588") * BarFontSize / Mathf.Max(1f, TextFontSize);
         if (blockWidth <= 0.1f)
         {
             blockWidth = 8f;
@@ -315,8 +333,8 @@ internal static class ScannerBars
 
     private static float PositionPct(TextMeshProUGUI contaminantTMP, string content, float lineWidth)
     {
-        Vector2 size = contaminantTMP.GetPreferredValues(content);
-        return Mathf.Clamp((lineWidth - size.x) / Mathf.Max(1f, lineWidth) * 100f, 0f, 100f);
+        float width = MeasureWidth(contaminantTMP, content);
+        return Mathf.Clamp((lineWidth - width) / Mathf.Max(1f, lineWidth) * 100f, 0f, 100f);
     }
 
     private static string BuildBar(double beforePct, double afterPct, bool changed, bool increase, string baseHex, int barBlocks)

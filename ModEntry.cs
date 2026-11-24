@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ProductionForecast;
 
@@ -55,19 +56,33 @@ public sealed class ModEntry : IMod
 
     private static void OnGameLoaded()
     {
-        // Items that were saved while sitting inside a fridge already carry the
-        // forecast feature. Re-sync every item so tags stay accurate.
-        FridgeForecast.ReconcileAll();
-        FurnaceForecast.RefreshAllFurnaces();
+        // One item scan is shared by both reconcilers instead of each walking
+        // every store window itself.
+        ReconcileAll();
     }
 
     private static void OnWakingUp()
     {
-        // Re-evaluate which furnace inputs will be consumed next. Items
-        // chilled/frozen during the night no longer need their [forecast] tag,
-        // so reconcile fridges too.
-        FurnaceForecast.RefreshAllFurnaces();
-        FridgeForecast.ReconcileAll();
+        ReconcileAll();
+    }
+
+    private static void ReconcileAll()
+    {
+        try
+        {
+            if (!PlayerStore.HasInstance)
+            {
+                return;
+            }
+
+            List<GameItem> items = PlayerStore.Instance.FindAllItem();
+            FridgeForecast.ReconcileAll(items);
+            FurnaceForecast.RefreshAllFurnaces(items);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning("Mod reconcile failed: " + ex);
+        }
     }
 
     private static void OnConfigApplied(string modId)
@@ -75,7 +90,7 @@ public sealed class ModEntry : IMod
         // Toggling a forecast setting on/off should add or remove tags right away.
         if (modId == ModId)
         {
-            FridgeForecast.ReconcileAll();
+            ReconcileAll();
         }
     }
 }

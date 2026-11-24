@@ -183,9 +183,9 @@ internal static class FridgeForecast
     }
 
     /// <summary>Reconciles every owned item after a save/load, game start or settings change.</summary>
-    internal static void ReconcileAll()
+    internal static void ReconcileAll(List<GameItem> items)
     {
-        if (!PlayerStore.HasInstance)
+        if (items == null)
         {
             return;
         }
@@ -193,7 +193,6 @@ internal static class FridgeForecast
         try
         {
             bool enabled = Settings.FridgeForecast;
-            List<GameItem> items = PlayerStore.Instance.FindAllItem();
             foreach (GameItem item in items)
             {
                 bool inFreezeZone;

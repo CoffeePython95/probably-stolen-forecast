@@ -203,16 +203,16 @@ internal static class FurnaceForecast
     }
 
     /// <summary>Reconciles every furnace after a load or the night cycle.</summary>
-    internal static void RefreshAllFurnaces()
+    internal static void RefreshAllFurnaces(List<GameItem> items)
     {
-        if (!PlayerStore.HasInstance)
+        if (items == null)
         {
             return;
         }
 
         try
         {
-            foreach (GameItem item in PlayerStore.Instance.FindAllItem())
+            foreach (GameItem item in items)
             {
                 if (IsFurnace(item))
                 {
