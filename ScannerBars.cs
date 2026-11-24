@@ -60,18 +60,7 @@ internal static class ScannerBars
             lineWidth = 260f;
         }
 
-        float blockWidth = contaminantTMP.GetPreferredValues("\u2588").x;
-        if (blockWidth <= 0.1f)
-        {
-            blockWidth = 6f;
-        }
-
-        // The bar is drawn at BarFontSize, so rescale the block width from the
-        // text font size to keep it filling the same line width.
-        float scaledBlockWidth = blockWidth * BarFontSize / Mathf.Max(1f, TextFontSize);
-        int barBlocks = Mathf.Max(8, Mathf.FloorToInt((lineWidth - 2f) / Mathf.Max(0.1f, scaledBlockWidth)));
-
-        string built = Build(contaminantTMP, before, after, barBlocks, lineWidth);
+        string built = Build(contaminantTMP, before, after, lineWidth);
         contaminantTMP.text = built;
 
         if (built != lastBuilt)
@@ -97,12 +86,26 @@ internal static class ScannerBars
         sizedText = null;
     }
 
-    private static string Build(TextMeshProUGUI contaminantTMP, Dictionary<string, long> before, Dictionary<string, long> after, int barBlocks, float lineWidth)
+    private sealed class RowData
+    {
+        public string Identifier;
+        public string Name;
+        public string Amount;
+        public string Percent;
+        public double BeforePct;
+        public double AfterPct;
+        public bool Changed;
+        public bool Increase;
+    }
+
+    private static string Build(TextMeshProUGUI contaminantTMP, Dictionary<string, long> before, Dictionary<string, long> after, float lineWidth)
     {
         long beforeTotal = Total(before);
         long afterTotal = Total(after);
 
-        StringBuilder text = new StringBuilder();
+        List<RowData> entries = new List<RowData>();
+        float percentWidth = 0f;
+
         foreach (Liquid liquid in Sorted(after))
         {
             long b;
@@ -117,26 +120,61 @@ internal static class ScannerBars
             double beforePct = beforeTotal > 0 ? (double)b * 100.0 / beforeTotal : 0.0;
             double afterPct = afterTotal > 0 ? (double)a * 100.0 / afterTotal : 0.0;
             bool changed = b != a || Math.Abs(afterPct - beforePct) > 0.0001;
-            bool increase = afterPct > beforePct;
 
-            string content = changed
-                ? AmountText(b, a) + " " + beforePct.ToString("0.00") + "->" + afterPct.ToString("0.00") + "%"
-                : SingleAmount(b) + " " + beforePct.ToString("0.00") + "%";
+            string percent = changed
+                ? beforePct.ToString("0.00") + " % -> " + afterPct.ToString("0.00") + " %"
+                : afterPct.ToString("0.00") + " %";
 
-            Vector2 contentSize = contaminantTMP.GetPreferredValues(content);
-            float posPct = Mathf.Clamp((lineWidth - contentSize.x) / lineWidth * 100f, 0f, 100f);
+            entries.Add(new RowData
+            {
+                Identifier = liquid.identifier,
+                Name = liquid.displayName,
+                Amount = changed ? AmountText(b, a) : SingleAmount(b),
+                Percent = percent,
+                BeforePct = beforePct,
+                AfterPct = afterPct,
+                Changed = changed,
+                Increase = afterPct > beforePct
+            });
 
-            text.Append(liquid.displayName)
-                .Append("<pos=").Append(posPct.ToString("0.0")).Append("%>")
-                .Append(content)
-                .Append('\n')
-                .Append("<size=").Append(BarFontSize.ToString("0")).Append(">")
-                .Append(BuildBar(beforePct, afterPct, changed, increase, BaseHex(liquid.identifier), barBlocks))
+            percentWidth = Mathf.Max(percentWidth, contaminantTMP.GetPreferredValues(percent).x);
+        }
+
+        float blockWidth = contaminantTMP.GetPreferredValues("\u2588").x * BarFontSize / Mathf.Max(1f, TextFontSize);
+        if (blockWidth <= 0.1f)
+        {
+            blockWidth = 8f;
+        }
+
+        // Leave room for the percentage column on the right of the bar.
+        float barWidth = Mathf.Max(20f, lineWidth - percentWidth - 6f);
+        int barBlocks = Mathf.Max(4, Mathf.FloorToInt(barWidth / blockWidth));
+
+        StringBuilder text = new StringBuilder();
+        foreach (RowData entry in entries)
+        {
+            float amountPos = PositionPct(contaminantTMP, entry.Amount, lineWidth);
+            text.Append(entry.Name)
+                .Append("<pos=").Append(amountPos.ToString("0.0")).Append("%>")
+                .Append(entry.Amount)
+                .Append('\n');
+
+            float percentPos = PositionPct(contaminantTMP, entry.Percent, lineWidth);
+            text.Append("<size=").Append(BarFontSize.ToString("0")).Append(">")
+                .Append(BuildBar(entry.BeforePct, entry.AfterPct, entry.Changed, entry.Increase, BaseHex(entry.Identifier), barBlocks))
                 .Append("</size>")
+                .Append("<pos=").Append(percentPos.ToString("0.0")).Append("%>")
+                .Append(entry.Percent)
                 .Append('\n');
         }
 
         return text.ToString();
+    }
+
+    private static float PositionPct(TextMeshProUGUI contaminantTMP, string content, float lineWidth)
+    {
+        Vector2 size = contaminantTMP.GetPreferredValues(content);
+        return Mathf.Clamp((lineWidth - size.x) / Mathf.Max(1f, lineWidth) * 100f, 0f, 100f);
     }
 
     private static string BuildBar(double beforePct, double afterPct, bool changed, bool increase, string baseHex, int barBlocks)
@@ -165,7 +203,7 @@ internal static class ScannerBars
         double value;
         string unit;
         FormatAmount(ul, out value, out unit);
-        return value.ToString("0.##") + unit;
+        return value.ToString("0.##") + " " + unit;
     }
 
     private static string AmountText(long beforeUl, long afterUl)
@@ -178,12 +216,8 @@ internal static class ScannerBars
         string afterUnit;
         FormatAmount(afterUl, out afterValue, out afterUnit);
 
-        if (beforeUnit == afterUnit)
-        {
-            return beforeValue.ToString("0.##") + "->" + afterValue.ToString("0.##") + beforeUnit;
-        }
-
-        return beforeValue.ToString("0.##") + beforeUnit + "->" + afterValue.ToString("0.##") + afterUnit;
+        return beforeValue.ToString("0.##") + " " + beforeUnit +
+               " -> " + afterValue.ToString("0.##") + " " + afterUnit;
     }
 
     private static IEnumerable<Liquid> Sorted(Dictionary<string, long> amounts)
