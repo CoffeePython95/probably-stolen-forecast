@@ -27,7 +27,7 @@ internal static class ScannerBars
 
     private const float TextFontSize = 11f;
     private const float BarFontSize = 15f;
-    private const float ExtraWidth = 30f;
+    private const float ExtraWidth = 10f;
 
     private static string lastBuilt;
     private static TextMeshProUGUI sizedText;
@@ -83,8 +83,10 @@ internal static class ScannerBars
         }
 
         string built = Build(contaminantTMP, before, after, lineWidth);
+        Vector2 scrollPosition = contaminantTMP.rectTransform.anchoredPosition;
         contaminantTMP.text = built;
         SizeContent(contaminantTMP);
+        contaminantTMP.rectTransform.anchoredPosition = scrollPosition;
 
         if (built != lastBuilt)
         {
@@ -124,7 +126,6 @@ internal static class ScannerBars
         float width = ContentWidth(contaminantTMP);
         float height = Mathf.Max(viewport.rect.height, contaminantTMP.preferredHeight + 4f);
         contaminantTMP.rectTransform.sizeDelta = new Vector2(width, height);
-        contaminantTMP.rectTransform.anchoredPosition = Vector2.zero;
     }
 
     private static void EnsureScroll(TextMeshProUGUI contaminantTMP)
