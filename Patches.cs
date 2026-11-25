@@ -110,6 +110,7 @@ internal static class PlantAnalyserCreatedPatch
     internal static void Postfix(GameItem __result)
     {
         PatchGuard.Safe("plant analyser toggle", () => PlantAnalyserMode.Attach(__result));
+        PatchGuard.Safe("plant analyser targets", () => ScannerTargets.AttachPlantAnalyser(__result));
     }
 }
 
@@ -141,6 +142,18 @@ internal static class PlantAnalyserTooltipWidthPatch
         }
 
         __result = Math.Max(__result, 60);
+    }
+}
+
+// Legacy detailed plant-analyser window: keep the overnight health line while
+// the toggle/tooltip mode is being validated.
+[HarmonyPatch(typeof(PlantAnalyserUIManager), "Refresh", new Type[] { })]
+internal static class PlantAnalyserRefreshPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(PlantAnalyserUIManager __instance)
+    {
+        PatchGuard.Safe("plant analyser window forecast", () => PlantAnalyserForecast.Append(__instance));
     }
 }
 

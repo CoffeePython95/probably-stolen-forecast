@@ -11,6 +11,26 @@ internal static class PlantAnalyserForecast
 {
     private static readonly string[] Contaminants = { "heavy_metal", "chemical_contaminant", "microbe", "organic_waste", "acid", "base" };
 
+    /// <summary>
+    /// Legacy detailed-window readout, kept while the toggle/tooltip mode is
+    /// being validated. Appends the same overnight health line to body2TMP.
+    /// </summary>
+    internal static void Append(PlantAnalyserUIManager ui)
+    {
+        if (ui == null || ui.body2TMP == null || ui.currentItem == null || !Settings.PlantForecast)
+        {
+            return;
+        }
+
+        GameItem seed = ui.currentItem;
+        if (!seed.IsTag(HydroponicHelper.GROWING_TAG))
+        {
+            return;
+        }
+
+        ui.body2TMP.text += "\n" + HealthLine(seed);
+    }
+
     internal static void Render(RichTextBuilder builder, GameItem item)
     {
         if (builder == null

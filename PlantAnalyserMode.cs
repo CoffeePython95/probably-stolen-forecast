@@ -9,7 +9,7 @@ namespace ProductionForecast;
 internal static class PlantAnalyserMode
 {
     private const string ToggleTag = "IS_ITEM_TOGGLE_ON_TAG";
-    private const string Description = "Toggle on, then hover a plant to see its nutrient needs, contaminant sensitivity and overnight health.";
+    private const string Description = "Toggle on to add its readout to plant tooltips, or use it on a seed to open the detailed analysis.";
 
     private static bool active;
     private static int onSpriteState;
@@ -59,13 +59,9 @@ internal static class PlantAnalyserMode
             scanner.onOneSecondItemFunc,
             new Action<GameItem, GameInventory, SlotMarker>((s, inventory, slot) => Tick(s)));
 
-        // It is a toggle tool now, not a scanner that is applied to a target.
-        scanner.maySelectSlotItemFunc = (GameItem _, GameInventory _, SlotMarker _) => false;
-        scanner.canSelectSlotItemFunc = (GameItem _, GameInventory _, SlotMarker _) => false;
-        scanner.mayItemTargetItemFunc = (GameItem _, GameItem _) => false;
-        scanner.canItemTargetItemFunc = (GameItem _, GameItem _) => false;
-        scanner.onItemTargetItemFunc = (GameItem _, GameItem _) => { };
-
+        // The legacy target behaviour stays available for now (and for testing)
+        // alongside the toggle: using the analyser on a seed still opens the
+        // detailed plant analyser window.
         scanner.shortDescription = Description;
     }
 

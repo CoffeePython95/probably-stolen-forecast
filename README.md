@@ -30,12 +30,15 @@ the other machines and to a native version of the Better Scanners conveniences.
 - **Plant analyser tooltip** — toggle the plant analyser on (like the gene
   scanner) and every plant tooltip shows its nutrient range and use,
   contaminant sensitivity, and for a growing plant its health after one night.
+  The classic detailed analysis window still opens when the analyser is used on
+  a seed or a hydroponic.
 - **Composition bars** — the scanner readout can draw the composition as
   three-part bars: the current share in the liquid's colour, the overnight
   change in green (increase) or red (decrease), and the remainder in grey.
 - **Better scanner targets** — the aquascan and composition spectrometer can be
   used on a machine to scan the liquid inside, or on a tap to sample today's tap
-  water. The water scanners can also scan wine bottles.
+  water. The plant analyser can inspect a plant growing in a hydroponic, and the
+  water scanners can scan wine bottles.
 
 ## Build and install
 
