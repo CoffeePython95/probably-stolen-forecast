@@ -95,6 +95,7 @@ internal static class TmpIcons
     private static void AddGlyph(TMP_SpriteAsset asset, string name, int x, int width)
     {
         const int height = 14;
+        const int columnWidth = 17;
         uint index = (uint)asset.spriteGlyphTable.Count;
 
         Sprite sprite = Sprite.Create(
@@ -103,9 +104,10 @@ internal static class TmpIcons
             new Vector2(0.5f, 0.5f),
             100f);
 
+        float bearingX = (columnWidth - width) / 2f;
         TMP_SpriteGlyph glyph = new TMP_SpriteGlyph(
             index,
-            new GlyphMetrics(width, height, 0, height, width),
+            new GlyphMetrics(width, height, bearingX, height, columnWidth),
             new GlyphRect(x, 0, width, height),
             1f,
             0)

@@ -10,6 +10,10 @@ namespace ProductionForecast;
 /// </summary>
 internal static class PlantAnalyserForecast
 {
+    private const string MineralColor = "B8B8B8";
+    private const string WaterColor = "67AAA5";
+    private const string SensitivityColor = "D65A5A";
+    private const string GrowthColor = "84BA51";
     private static readonly string[] Contaminants = { "heavy_metal", "chemical_contaminant", "microbe", "organic_waste", "acid", "base" };
 
     private sealed class PlantState
@@ -21,6 +25,7 @@ internal static class PlantAnalyserForecast
         public bool Powered;
         public bool Watered;
         public bool Grows;
+        public bool Refruits;
         public int Mineral;
         public int MineralAfter;
     }
@@ -66,7 +71,7 @@ internal static class PlantAnalyserForecast
 
         if (state.After != state.Health)
         {
-            ui.body2TMP.text += " -> " + Percent(state.After / 100f);
+            ui.body2TMP.text += " -> " + Percent(state.After / 100f) + (state.Refruits ? " (new fruiting cycle)" : "");
         }
         else
         {
@@ -108,14 +113,14 @@ internal static class PlantAnalyserForecast
             rangeText += ")";
         }
 
-        AddLine(builder, TmpIcons.Mineral, "84BA51", rangeText);
-        AddLine(builder, TmpIcons.Mineral, "84BA51", "Mineral Use: " + (HydroponicHelper.GetMineralUseRate(item) / 1000f).ToString("0.###") + "ml/Growth Stage");
-        AddLine(builder, TmpIcons.Water, "67AAA5", "Water Usage: " + HydroponicHelper.GetWaterUsePerCycle(item) + "ml/Day");
-        AddLine(builder, TmpIcons.Sensitivity, "D65A5A", "Contaminant Sensitivity: " + Sensitivity(item) + ContaminantLimitText(item));
+        AddLine(builder, TmpIcons.Mineral, MineralColor, rangeText);
+        AddLine(builder, TmpIcons.Mineral, MineralColor, "Mineral Use: " + (HydroponicHelper.GetMineralUseRate(item) / 1000f).ToString("0.###") + "ml/Growth Stage");
+        AddLine(builder, TmpIcons.Water, WaterColor, "Water Usage: " + HydroponicHelper.GetWaterUsePerCycle(item) + "ml/Day");
+        AddLine(builder, TmpIcons.Sensitivity, SensitivityColor, "Contaminant Sensitivity: " + Sensitivity(item) + ContaminantLimitText(item));
 
         if (item.IsTag(HydroponicHelper.GROWING_TAG))
         {
-            AddLine(builder, TmpIcons.Growth, "84BA51", "Growth Score: " + GrowthText(state));
+            AddLine(builder, TmpIcons.Growth, GrowthColor, "Growth Score: " + GrowthText(state));
         }
     }
 
@@ -133,6 +138,11 @@ internal static class PlantAnalyserForecast
         if (!state.InHydroponic)
         {
             return text;
+        }
+
+        if (state.Refruits && state.After != state.Health)
+        {
+            return text + " -> " + Percent(state.After / 100f) + " (new fruiting cycle)";
         }
 
         if (state.After != state.Health)
@@ -179,6 +189,8 @@ internal static class PlantAnalyserForecast
 
         state.InHydroponic = true;
         int speed = hydroponic.GetTagReadonly(MachineProgressHelper.CURRENT_PROCESSING_SPEED_TAG).GetInt();
+        int current = seed.GetTagReadonly(HydroponicHelper.GROWING_PROGRESS_INT).GetInt();
+        int required = seed.GetTagReadonly(HydroponicHelper.REQUIRED_PROGRESS_INT).GetInt();
         GameItem water = MachineHydroponic.GetWaterSlotItem(hydroponic);
         state.HasWater = water != null;
         state.Powered = MachineHelper.CanPower(hydroponic);
@@ -201,6 +213,14 @@ internal static class PlantAnalyserForecast
         int mineral = WaterHelper.GetContaminantAmount(water, "mineral");
         int use = HydroponicHelper.GetMineralUseRate(seed);
         state.After = SimulateHealth(seed, water, state.Health, speed);
+        if (required > 0 && current + speed >= required && HydroponicHelper.IsPerennial(seed))
+        {
+            // FinishGrowing() starts a new fruiting cycle for perennials, which
+            // resets the health to the plant's starting health.
+            state.Refruits = true;
+            state.After = HydroponicHelper.GetStartingHealthPercent(seed) * 100;
+        }
+
         state.MineralAfter = Percentage(Math.Max(0, mineral - use * speed), waterAmount);
         return state;
     }
