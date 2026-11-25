@@ -162,7 +162,7 @@ internal static class PlantAnalyserTooltipWidthPatch
             return;
         }
 
-        __result = Math.Max(__result, 60);
+        __result = Math.Max(__result, 72);
     }
 }
 
