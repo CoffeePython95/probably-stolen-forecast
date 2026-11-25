@@ -25,7 +25,7 @@ internal static class PlantAnalyserForecast
         public bool Powered;
         public bool Watered;
         public bool Grows;
-        public bool Refruits;
+        public bool Harvests;
         public int Mineral;
         public int MineralAfter;
     }
@@ -55,6 +55,13 @@ internal static class PlantAnalyserForecast
 
         if (!seed.IsTag(HydroponicHelper.GROWING_TAG))
         {
+            // The vanilla window keeps the previous plant's score in body2TMP
+            // when it is opened on a non-growing seed; clear it.
+            if (ui.body2TMP != null)
+            {
+                ui.body2TMP.text = "";
+            }
+
             return;
         }
 
@@ -71,7 +78,7 @@ internal static class PlantAnalyserForecast
 
         if (state.After != state.Health)
         {
-            ui.body2TMP.text += " -> " + Percent(state.After / 100f) + (state.Refruits ? " (new fruiting cycle)" : "");
+            ui.body2TMP.text += " -> " + Percent(state.After / 100f);
         }
         else
         {
@@ -140,14 +147,9 @@ internal static class PlantAnalyserForecast
             return text;
         }
 
-        if (state.Refruits && state.After != state.Health)
-        {
-            return text + " -> " + Percent(state.After / 100f) + " (new fruiting cycle)";
-        }
-
         if (state.After != state.Health)
         {
-            return text + " -> " + Percent(state.After / 100f) + " after one night";
+            return text + " -> " + Percent(state.After / 100f) + (state.Harvests ? " at harvest" : " after one night");
         }
 
         return text + " (unchanged" + StopReason(state) + ")";
@@ -213,14 +215,7 @@ internal static class PlantAnalyserForecast
         int mineral = WaterHelper.GetContaminantAmount(water, "mineral");
         int use = HydroponicHelper.GetMineralUseRate(seed);
         state.After = SimulateHealth(seed, water, state.Health, speed);
-        if (required > 0 && current + speed >= required && HydroponicHelper.IsPerennial(seed))
-        {
-            // FinishGrowing() starts a new fruiting cycle for perennials, which
-            // resets the health to the plant's starting health.
-            state.Refruits = true;
-            state.After = HydroponicHelper.GetStartingHealthPercent(seed) * 100;
-        }
-
+        state.Harvests = required > 0 && current + speed >= required;
         state.MineralAfter = Percentage(Math.Max(0, mineral - use * speed), waterAmount);
         return state;
     }
