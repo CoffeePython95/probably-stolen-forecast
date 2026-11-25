@@ -27,16 +27,15 @@ the other machines and to a native version of the Better Scanners conveniences.
 - **Evaporator forecast** — hovering an evaporator shows how much liquid it will
   evaporate overnight and how much it will recover into the distillate, taking
   the installed modules and power into account.
-- **Plant analyser forecast** — using the plant analyser on a growing plant shows
-  its health after one night in the hydroponic, together with how much it will
-  change.
+- **Plant analyser tooltip** — toggle the plant analyser on (like the gene
+  scanner) and every plant tooltip shows its nutrient range and use,
+  contaminant sensitivity, and for a growing plant its health after one night.
 - **Composition bars** — the scanner readout can draw the composition as
   three-part bars: the current share in the liquid's colour, the overnight
   change in green (increase) or red (decrease), and the remainder in grey.
 - **Better scanner targets** — the aquascan and composition spectrometer can be
   used on a machine to scan the liquid inside, or on a tap to sample today's tap
-  water. The plant analyser can inspect a plant growing in a hydroponic, and the
-  water scanners can scan wine bottles.
+  water. The water scanners can also scan wine bottles.
 
 ## Build and install
 
@@ -53,7 +52,7 @@ Every feature can be toggled from the mod's settings screen:
 
 - Furnace forecast
 - Hydroponics forecast
-- Plant analyser forecast
+- Plant analyser tooltip
 - Evaporator forecast
 - Fridge forecast tag
 - Real mineral content

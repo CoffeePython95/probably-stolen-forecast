@@ -49,8 +49,8 @@ internal static class Settings
             "plant_forecast",
             true,
             ForecastSection,
-            () => "Plant analyser forecast",
-            () => "When the plant analyser is used on a growing plant, show the plant's health after one night in the hydroponic.");
+            () => "Plant analyser tooltip",
+            () => "Toggle the plant analyser on to add its readout to the tooltip of every plant: nutrient range and use, contaminant sensitivity and, for a growing plant, the health after one night.");
 
         fridgeForecast = config.Define(
             "fridge_forecast",
@@ -85,7 +85,7 @@ internal static class Settings
             true,
             ScannerSection,
             () => "Better scanner targets",
-            () => "Use the aquascan and composition spectrometer on a machine to scan the liquid inside, or on a tap to sample today's tap water. The plant analyser can inspect a plant growing in a hydroponic, and the water scanners can scan wine bottles.");
+            () => "Use the aquascan and composition spectrometer on a machine to scan the liquid inside, or on a tap to sample today's tap water. The water scanners can also scan wine bottles.");
     }
 
     internal static bool FurnaceForecast => furnaceForecast == null || furnaceForecast.Value;

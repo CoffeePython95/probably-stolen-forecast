@@ -3,61 +3,97 @@ using System;
 namespace ProductionForecast;
 
 /// <summary>
-/// Adds an overnight health forecast to the plant analyser: the plant's health
-/// after one night in the hydroponic. Health mirrors
+/// Adds the plant analyser readout to the tooltip of plant items while the
+/// analyser is toggled on. The health projection mirrors
 /// HydroponicHelper.ContinueGrowing / HandleNutriment / HandleContaminant.
 /// </summary>
 internal static class PlantAnalyserForecast
 {
     private static readonly string[] Contaminants = { "heavy_metal", "chemical_contaminant", "microbe", "organic_waste", "acid", "base" };
 
-    internal static void Append(PlantAnalyserUIManager ui)
+    internal static void Render(RichTextBuilder builder, GameItem item)
     {
-        if (ui == null || ui.body2TMP == null || ui.currentItem == null || !Settings.PlantForecast)
+        if (builder == null
+            || item == null
+            || !Settings.PlantForecast
+            || !PlantAnalyserMode.IsOn
+            || !item.IsTag("SEED_ITEM_TAG")
+            || HydroponicHelper.GetPlant(item) == null)
         {
             return;
         }
 
-        GameItem seed = ui.currentItem;
-        if (!seed.IsTag(HydroponicHelper.GROWING_TAG))
+        builder.AddLine(" ", ignoreEmpty: true);
+        builder.AddLine("Plant analysis", ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan, bold: true);
+
+        int level = HydroponicHelper.GetNutrimentLevel(item);
+        int range = HydroponicHelper.GetNutrimentRange(item);
+        builder.AddLine(
+            "- Nutrient range: " + Percent(Math.Max(0, level - range) / 100f) + " - " + Percent((level + range) / 100f),
+            ignoreEmpty: true,
+            RenderHandler.ColorPalette.LightCyan);
+        builder.AddLine(
+            "- Nutrient use: " + (HydroponicHelper.GetMineralUseRate(item) / 1000f).ToString("0.###") + " mL/night",
+            ignoreEmpty: true,
+            RenderHandler.ColorPalette.LightCyan);
+        builder.AddLine(
+            "- Contaminant sensitivity: " + Sensitivity(item),
+            ignoreEmpty: true,
+            RenderHandler.ColorPalette.LightCyan);
+
+        if (item.IsTag(HydroponicHelper.GROWING_TAG))
         {
-            return;
+            builder.AddLine(
+                "- " + HealthLine(item),
+                ignoreEmpty: true,
+                RenderHandler.ColorPalette.LightCyan);
         }
+    }
+
+    private static string HealthLine(GameItem seed)
+    {
+        int health = seed.GetTagReadonly(HydroponicHelper.PLANT_HEALTH_INT).GetInt();
+        string text = "Health: " + Percent(health / 100f);
 
         GameItem hydroponic = HydroponicHelper.GetAssociatedHydroponic(seed);
         if (hydroponic == null || MachineHydroponic.GetInputSlot(hydroponic)?.childItem != seed)
         {
-            return;
+            return text;
         }
 
         int speed = hydroponic.GetTagReadonly(MachineProgressHelper.CURRENT_PROCESSING_SPEED_TAG).GetInt();
-        int health = seed.GetTagReadonly(HydroponicHelper.PLANT_HEALTH_INT).GetInt();
-
         GameItem water = MachineHydroponic.GetWaterSlotItem(hydroponic);
         bool powered = MachineHelper.CanPower(hydroponic);
         bool watered = water != null && WaterHelper.GetCurrentCapacityML(water) >= HydroponicHelper.GetWaterUsePerCycle(seed);
         bool grows = powered && watered && speed > 0;
 
-        int healthAfter = grows ? SimulateHealth(seed, water, health, speed) : health;
-
-        string text = "\nAfter one night: " + Percent(healthAfter) + "% health (" + Change(health, healthAfter) + ")";
-        if (healthAfter == health && !grows)
+        int after = grows ? SimulateHealth(seed, water, health, speed) : health;
+        if (after != health)
         {
-            if (!powered && !watered)
-            {
-                text += " - no power or water";
-            }
-            else if (!powered)
-            {
-                text += " - no power";
-            }
-            else if (!watered)
-            {
-                text += " - no water";
-            }
+            return text + " -> " + Percent(after / 100f) + " after one night";
         }
 
-        ui.body2TMP.text += text;
+        if (grows)
+        {
+            return text + " (unchanged)";
+        }
+
+        if (!powered && !watered)
+        {
+            return text + " (unchanged - no power or water)";
+        }
+
+        if (!powered)
+        {
+            return text + " (unchanged - no power)";
+        }
+
+        if (!watered)
+        {
+            return text + " (unchanged - no water)";
+        }
+
+        return text + " (unchanged)";
     }
 
     private static int SimulateHealth(GameItem seed, GameItem water, int health, int ticks)
@@ -119,22 +155,55 @@ internal static class PlantAnalyserForecast
         return (int)Math.Min(1000000L, (long)amount * 10000L / water);
     }
 
-    private static string Change(int before, int after)
+    private static string Sensitivity(GameItem seed)
     {
-        if (after == before)
+        double value = HydroponicHelper.GetContaminantEffect(seed) * HydroponicHelper.GetContaminantSensitivity(seed);
+        if (value == 0.0)
         {
-            return "unchanged";
+            return "Immune";
         }
 
-        float delta = (after - before) / 100f;
-        return delta < 0f
-            ? "down " + (-delta).ToString("0.##") + "%"
-            : "up " + delta.ToString("0.##") + "%";
+        if (value.Equals(1.0))
+        {
+            return "Average";
+        }
+
+        if (value >= 1.5)
+        {
+            return "Very sensitive";
+        }
+
+        if (value > 1.25)
+        {
+            return "Sensitive";
+        }
+
+        if (value > 1.0)
+        {
+            return "Slightly sensitive";
+        }
+
+        if (value <= 0.5)
+        {
+            return "Very resistant";
+        }
+
+        if (value < 0.75)
+        {
+            return "Resistant";
+        }
+
+        if (value < 1.0)
+        {
+            return "Slightly resistant";
+        }
+
+        return "Unknown";
     }
 
-    private static string Percent(int health)
+    private static string Percent(float value)
     {
-        return (health / 100f).ToString("0.##");
+        return value.ToString("0.##") + "%";
     }
 
     // Mirrors the tier table inside HydroponicHelper.ApplyContaminantEffect.

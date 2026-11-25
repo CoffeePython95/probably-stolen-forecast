@@ -79,10 +79,10 @@ internal static class ChemScannerRefreshPatch
     }
 }
 
-// Better Scanners conveniences: let the aquascan, composition spectrometer and
-// plant analyser be used on machines/taps/hydroponics instead of only on the
-// exact item. The funcs are combined with the vanilla ones, which are
-// OR-reduced, so targets that already worked at least keep working.
+// Better Scanners conveniences: let the aquascan and composition spectrometer
+// be used on machines/taps instead of only on the exact item. The funcs are
+// combined with the vanilla ones, which are OR-reduced, so targets that already
+// worked at least keep working.
 [HarmonyPatch(typeof(AmenitiesItemDirectory), "AquaScan", new Type[] { })]
 internal static class AquaScanCreatedPatch
 {
@@ -109,7 +109,38 @@ internal static class PlantAnalyserCreatedPatch
     [HarmonyPostfix]
     internal static void Postfix(GameItem __result)
     {
-        PatchGuard.Safe("plant analyser targets", () => ScannerTargets.AttachPlantAnalyser(__result));
+        PatchGuard.Safe("plant analyser toggle", () => PlantAnalyserMode.Attach(__result));
+    }
+}
+
+[HarmonyPatch(typeof(EmporiumEntry), "OneSecPrefixFunction", new Type[] { })]
+internal static class PlantAnalyserTickPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix()
+    {
+        PatchGuard.Safe("plant analyser tick reset", PlantAnalyserMode.Reset);
+    }
+}
+
+// Widen seed tooltips enough for the plant analyser readout, like the gene
+// scanner widens them for the genetics readout.
+[HarmonyPatch(typeof(PlantGeneticsHelper), "GetTooltipWidth", new Type[] { typeof(GameItem), typeof(int) })]
+internal static class PlantAnalyserTooltipWidthPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(GameItem item, ref int __result)
+    {
+        if (!Settings.PlantForecast
+            || !PlantAnalyserMode.IsOn
+            || item == null
+            || !item.IsTag("SEED_ITEM_TAG")
+            || HydroponicHelper.GetPlant(item) == null)
+        {
+            return;
+        }
+
+        __result = Math.Max(__result, 60);
     }
 }
 
@@ -120,18 +151,6 @@ internal static class WineBottleCreatedPatch
     internal static void Postfix(GameItem item)
     {
         PatchGuard.Safe("wine bottle scanner target", () => ScannerTargets.AttachWineBottle(item));
-    }
-}
-
-// Add the overnight plant forecast to the plant analyser after the vanilla
-// readout has been rebuilt each second.
-[HarmonyPatch(typeof(PlantAnalyserUIManager), "Refresh", new Type[] { })]
-internal static class PlantAnalyserRefreshPatch
-{
-    [HarmonyPostfix]
-    internal static void Postfix(PlantAnalyserUIManager __instance)
-    {
-        PatchGuard.Safe("plant analyser forecast", () => PlantAnalyserForecast.Append(__instance));
     }
 }
 
