@@ -50,7 +50,7 @@ internal static class Settings
             true,
             ForecastSection,
             () => "Plant analyser tooltip",
-            () => "Double-click the plant analyser to toggle its readout in plant tooltips. Activate it from the context menu to open the detailed analysis. The tooltip shows the optimal nutriment range (with the water's mineral content now -> after the night), mineral use, water usage, contaminant sensitivity and the growth score after one night.");
+            () => "Double-click the plant analyser to toggle its readout in plant tooltips. Activate it from the context menu to open the detailed analysis. The tooltip shows the optimal nutriment range (with the water's mineral content now -> after the night), mineral use, water usage, contaminant sensitivity with the maximum safe contaminant percentage, and the growth score after one night.");
 
         fridgeForecast = config.Define(
             "fridge_forecast",

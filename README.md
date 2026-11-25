@@ -30,8 +30,9 @@ the other machines and to a native version of the Better Scanners conveniences.
 - **Plant analyser tooltip** — double-click the plant analyser to toggle its
   readout in plant tooltips: optimal nutriment range (with the water's mineral
   content now -> after the night), mineral use, water usage, contaminant
-  sensitivity and the growth score after one night. Right-click and choose
-  Activate to open the classic detailed analysis window.
+  sensitivity with the maximum safe contaminant percentage, and the growth score
+  after one night. Right-click and choose Activate to open the classic detailed
+  analysis window.
 - **Composition bars** — the scanner readout can draw the composition as
   three-part bars: the current share in the liquid's colour, the overnight
   change in green (increase) or red (decrease), and the remainder in grey.

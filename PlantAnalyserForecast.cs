@@ -27,18 +27,34 @@ internal static class PlantAnalyserForecast
     }
 
     /// <summary>
-    /// Detailed plant analyser window: extend the vanilla "Growth score: X%"
-    /// line with the projected value instead of adding a second health line.
+    /// Detailed plant analyser window: extend the vanilla "Growth Score: X%"
+    /// line with the projected value, and append the real contaminant threshold
+    /// to the sensitivity line.
     /// </summary>
     internal static void Append(PlantAnalyserUIManager ui)
     {
-        if (ui == null || ui.body2TMP == null || ui.currentItem == null || !Settings.PlantForecast)
+        if (ui == null || ui.currentItem == null || !Settings.PlantForecast)
         {
             return;
         }
 
         GameItem seed = ui.currentItem;
+        if (!seed.IsTag("SEED_ITEM_TAG") || HydroponicHelper.GetPlant(seed) == null)
+        {
+            return;
+        }
+
+        if (ui.contaminantSensitivityTMP != null)
+        {
+            ui.contaminantSensitivityTMP.text += ContaminantLimitText(seed);
+        }
+
         if (!seed.IsTag(HydroponicHelper.GROWING_TAG))
+        {
+            return;
+        }
+
+        if (ui.body2TMP == null)
         {
             return;
         }
@@ -51,7 +67,7 @@ internal static class PlantAnalyserForecast
 
         if (state.After != state.Health)
         {
-            ui.body2TMP.text += " -> " + Percent(state.After / 100f) + "%";
+            ui.body2TMP.text += " -> " + Percent(state.After / 100f);
         }
         else
         {
@@ -78,28 +94,28 @@ internal static class PlantAnalyserForecast
 
         int level = HydroponicHelper.GetNutrimentLevel(item);
         int range = HydroponicHelper.GetNutrimentRange(item);
-        string rangeText = "Optimal nutriment range: "
-            + Percent(Math.Max(0, level - range) / 100f) + " - "
-            + Percent((level + range) / 100f) + " minerals";
+        string rangeText = "Optimal Nutriment Range: "
+            + Percent(Math.Max(0, level - range) / 100f) + "-"
+            + Percent((level + range) / 100f) + " Minerals";
         if (state.HasWater)
         {
-            rangeText += " (water: " + Percent(state.Mineral / 100f) + "%";
+            rangeText += " (water: " + Percent(state.Mineral / 100f);
             if (state.MineralAfter != state.Mineral)
             {
-                rangeText += " -> " + Percent(state.MineralAfter / 100f) + "%";
+                rangeText += " -> " + Percent(state.MineralAfter / 100f);
             }
 
             rangeText += ")";
         }
 
         AddLine(builder, rangeText);
-        AddLine(builder, "Mineral use: " + (HydroponicHelper.GetMineralUseRate(item) / 1000f).ToString("0.###") + " mL / growth stage");
-        AddLine(builder, "Water usage: " + HydroponicHelper.GetWaterUsePerCycle(item) + " mL / day");
-        AddLine(builder, "Contaminant sensitivity: " + Sensitivity(item));
+        AddLine(builder, "Mineral Use: " + (HydroponicHelper.GetMineralUseRate(item) / 1000f).ToString("0.###") + "ml/Growth Stage");
+        AddLine(builder, "Water Usage: " + HydroponicHelper.GetWaterUsePerCycle(item) + "ml/Day");
+        AddLine(builder, "Contaminant Sensitivity: " + Sensitivity(item) + ContaminantLimitText(item));
 
         if (item.IsTag(HydroponicHelper.GROWING_TAG))
         {
-            AddLine(builder, "Growth score: " + GrowthText(state));
+            AddLine(builder, "Growth Score: " + GrowthText(state));
         }
     }
 
@@ -110,7 +126,7 @@ internal static class PlantAnalyserForecast
 
     private static string GrowthText(PlantState state)
     {
-        string text = Percent(state.Health / 100f) + "%";
+        string text = Percent(state.Health / 100f);
         if (!state.InHydroponic)
         {
             return text;
@@ -118,7 +134,7 @@ internal static class PlantAnalyserForecast
 
         if (state.After != state.Health)
         {
-            return text + " -> " + Percent(state.After / 100f) + "% after one night";
+            return text + " -> " + Percent(state.After / 100f) + " after one night";
         }
 
         return text + " (unchanged" + StopReason(state) + ")";
@@ -260,7 +276,7 @@ internal static class PlantAnalyserForecast
 
         if (value >= 1.5)
         {
-            return "Very sensitive";
+            return "Very Sensitive";
         }
 
         if (value > 1.25)
@@ -270,12 +286,12 @@ internal static class PlantAnalyserForecast
 
         if (value > 1.0)
         {
-            return "Slightly sensitive";
+            return "Slightly Sensitive";
         }
 
         if (value <= 0.5)
         {
-            return "Very resistant";
+            return "Very Resistant";
         }
 
         if (value < 0.75)
@@ -285,10 +301,79 @@ internal static class PlantAnalyserForecast
 
         if (value < 1.0)
         {
-            return "Slightly resistant";
+            return "Slightly Resistant";
         }
 
         return "Unknown";
+    }
+
+    private static string ContaminantLimitText(GameItem seed)
+    {
+        if (HydroponicHelper.GetContaminantEffect(seed) <= 0.0)
+        {
+            return " (no contaminant damage)";
+        }
+
+        int maximum = MaxContaminantPercentage(seed);
+        if (maximum >= 1000000)
+        {
+            return " (no contaminant damage)";
+        }
+
+        return " (max " + (maximum / 100.0).ToString("0.00") + "% contaminants)";
+    }
+
+    // The largest contaminant percentage whose tier still causes zero health
+    // loss for this plant, in the game's 0.01% units. Mirrors
+    // HydroponicHelper.ApplyContaminantEffect, including the (int) truncation
+    // of tier * contaminantEffect.
+    private static int MaxContaminantPercentage(GameItem seed)
+    {
+        double effect = HydroponicHelper.GetContaminantEffect(seed);
+        if (effect <= 0.0)
+        {
+            return 1000000;
+        }
+
+        int maxScaled = -1;
+        for (int i = 0; i < TierLoss.Length; i++)
+        {
+            if ((int)(TierLoss[i] * effect) != 0)
+            {
+                maxScaled = i == 0 ? -1 : TierCeiling[i - 1];
+                break;
+            }
+        }
+
+        if (maxScaled < 0 || maxScaled >= 1000000)
+        {
+            return 1000000;
+        }
+
+        double sensitivity = HydroponicHelper.GetContaminantSensitivity(seed);
+        if (sensitivity <= 0.0)
+        {
+            return 1000000;
+        }
+
+        int candidate = (int)Math.Floor((maxScaled + 0.5) / sensitivity);
+        candidate = Math.Clamp(candidate, 0, 1000000);
+        while (candidate > 0 && Scaled(candidate, sensitivity) > maxScaled)
+        {
+            candidate--;
+        }
+
+        while (candidate < 1000000 && Scaled(candidate + 1, sensitivity) <= maxScaled)
+        {
+            candidate++;
+        }
+
+        return candidate;
+    }
+
+    private static int Scaled(int percentage, double sensitivity)
+    {
+        return (int)Math.Min(1000000.0, Math.Round(percentage * sensitivity));
     }
 
     private static string Percent(float value)
@@ -296,29 +381,20 @@ internal static class PlantAnalyserForecast
         return value.ToString("0.##") + "%";
     }
 
+    private static readonly int[] TierLoss = { 0, 15, 20, 30, 40, 60, 80, 160, 320, 640 };
+    private static readonly int[] TierCeiling = { 10, 15, 20, 25, 30, 40, 60, 100, 200, 1000000 };
+
     // Mirrors the tier table inside HydroponicHelper.ApplyContaminantEffect.
     private static int Tier(int value)
     {
-        if (value <= 40)
+        for (int i = 0; i < TierCeiling.Length; i++)
         {
-            if (value <= 25)
+            if (value <= TierCeiling[i])
             {
-                if (value <= 15)
-                {
-                    return value > 10 ? 15 : 0;
-                }
-
-                return value > 20 ? 30 : 20;
+                return TierLoss[i];
             }
-
-            return value > 30 ? 60 : 40;
         }
 
-        if (value <= 100)
-        {
-            return value > 60 ? 160 : 80;
-        }
-
-        return value > 200 ? 640 : 320;
+        return TierLoss[TierLoss.Length - 1];
     }
 }
