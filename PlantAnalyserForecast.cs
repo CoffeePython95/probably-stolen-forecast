@@ -10,7 +10,6 @@ namespace ProductionForecast;
 /// </summary>
 internal static class PlantAnalyserForecast
 {
-    private const string Bullet = "<sprite name=\"info\" tint=1> ";
     private static readonly string[] Contaminants = { "heavy_metal", "chemical_contaminant", "microbe", "organic_waste", "acid", "base" };
 
     private sealed class PlantState
@@ -89,6 +88,7 @@ internal static class PlantAnalyserForecast
 
         PlantState state = ReadState(item);
 
+        TmpIcons.Ensure();
         builder.AddLine(" ", ignoreEmpty: true);
         builder.AddLine("Plant analysis", ignoreEmpty: true, RenderHandler.ColorPalette.EGreen, bold: true);
 
@@ -108,20 +108,23 @@ internal static class PlantAnalyserForecast
             rangeText += ")";
         }
 
-        AddLine(builder, rangeText);
-        AddLine(builder, "Mineral Use: " + (HydroponicHelper.GetMineralUseRate(item) / 1000f).ToString("0.###") + "ml/Growth Stage");
-        AddLine(builder, "Water Usage: " + HydroponicHelper.GetWaterUsePerCycle(item) + "ml/Day");
-        AddLine(builder, "Contaminant Sensitivity: " + Sensitivity(item) + ContaminantLimitText(item));
+        AddLine(builder, TmpIcons.Mineral, "84BA51", rangeText);
+        AddLine(builder, TmpIcons.Mineral, "84BA51", "Mineral Use: " + (HydroponicHelper.GetMineralUseRate(item) / 1000f).ToString("0.###") + "ml/Growth Stage");
+        AddLine(builder, TmpIcons.Water, "67AAA5", "Water Usage: " + HydroponicHelper.GetWaterUsePerCycle(item) + "ml/Day");
+        AddLine(builder, TmpIcons.Sensitivity, "D65A5A", "Contaminant Sensitivity: " + Sensitivity(item) + ContaminantLimitText(item));
 
         if (item.IsTag(HydroponicHelper.GROWING_TAG))
         {
-            AddLine(builder, "Growth Score: " + GrowthText(state));
+            AddLine(builder, TmpIcons.Growth, "84BA51", "Growth Score: " + GrowthText(state));
         }
     }
 
-    private static void AddLine(RichTextBuilder builder, string text)
+    private static void AddLine(RichTextBuilder builder, string icon, string color, string text)
     {
-        builder.AddLine(Bullet + text, ignoreEmpty: true, RenderHandler.ColorPalette.LightGreen);
+        string marker = TmpIcons.Ready
+            ? "<color=#" + color + "><sprite name=\"" + icon + "\" tint=1></color> "
+            : "<color=#" + color + ">\u00b7</color> ";
+        builder.AddLine(marker + text, ignoreEmpty: true, RenderHandler.ColorPalette.LightGreen);
     }
 
     private static string GrowthText(PlantState state)
