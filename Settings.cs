@@ -50,7 +50,7 @@ internal static class Settings
             true,
             ForecastSection,
             () => "Plant analyser tooltip",
-            () => "Toggle the plant analyser on to add its readout to the tooltip of every plant: nutrient range and use, contaminant sensitivity and, for a growing plant, the health after one night. The classic detailed analysis still opens when the analyser is used on a seed or a hydroponic.");
+            () => "Double-click the plant analyser to toggle its readout in plant tooltips. Activate it from the context menu to open the detailed analysis. The tooltip shows the optimal nutriment range (with the water's mineral content now -> after the night), mineral use, water usage, contaminant sensitivity and the growth score after one night.");
 
         fridgeForecast = config.Define(
             "fridge_forecast",

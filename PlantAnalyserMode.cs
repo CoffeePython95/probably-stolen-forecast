@@ -1,18 +1,22 @@
 using System;
+using System.Collections.Generic;
+using UnityEngine;
 
 namespace ProductionForecast;
 
 /// <summary>
 /// Turns the plant analyser into a toggle tool like the gene scanner. While the
-/// analyser is on, every plant tooltip gets the analysis readout.
+/// analyser is on, every plant tooltip gets the analysis readout and the tool
+/// icon shows a green scanner screen.
 /// </summary>
 internal static class PlantAnalyserMode
 {
     private const string ToggleTag = "IS_ITEM_TOGGLE_ON_TAG";
-    private const string Description = "Toggle on to add its readout to plant tooltips, or use it on a seed to open the detailed analysis.";
+    private const string IconKey = "plant_analyser_on";
+    private const string Description = "Double-click to toggle the tooltip analysis. Right-click and choose Activate to analyse a seed or a hydroponic.";
 
     private static bool active;
-    private static int onSpriteState;
+    private static Sprite onSprite;
 
     internal static bool IsOn => active;
 
@@ -33,23 +37,37 @@ internal static class PlantAnalyserMode
         scanner.canToggleSlotItemFunc = (GameItem s, GameInventory _, SlotMarker _) => GeneralHelper.IsItemOwned(s);
         scanner.onToggleSlotItemFunc = delegate(GameItem s, GameInventory _, SlotMarker _)
         {
-            Safe("plant analyser toggle", () =>
-            {
-                AudioManager.Instance.Play3("scanner_activate");
-                if (s.IsTag(ToggleTag))
-                {
-                    s.DisableTag(ToggleTag);
-                    active = false;
-                }
-                else
-                {
-                    s.EnableTag(ToggleTag);
-                    active = true;
-                }
+            Safe("toggle", () => Toggle(s));
+        };
 
-                UpdateSprite(s);
-                TooltipController.InvalidateTooltip();
+        // The old targeting use is now the explicit Activate action, so a
+        // double click can toggle the tooltip mode instead.
+        scanner.mayActivateSlotItemFunc = (GameItem s, GameInventory _, SlotMarker _) => GeneralHelper.IsItemOwned(s);
+        scanner.canActivateSlotItemFunc = (GameItem s, GameInventory _, SlotMarker _) => GeneralHelper.IsItemOwned(s);
+        scanner.onActivateSlotItemFunc = delegate(GameItem s, GameInventory _, SlotMarker _)
+        {
+            Safe("activate", () =>
+            {
+                if (ItemSelectHandler.current != null)
+                {
+                    ItemSelectHandler.current.TrySelectItem(s);
+                }
             });
+        };
+
+        Func<GameItem, List<ItemSpriteModifier>> original = scanner.getItemSpriteModifierForItemFunc;
+        scanner.getItemSpriteModifierForItemFunc = delegate(GameItem item)
+        {
+            List<ItemSpriteModifier> mods = original != null ? original(item) : null;
+            Sprite sprite = OnSprite();
+            if (sprite == null || !item.IsTag(ToggleTag))
+            {
+                return mods;
+            }
+
+            mods = mods != null ? new List<ItemSpriteModifier>(mods) : new List<ItemSpriteModifier>();
+            mods.Add(new ItemSpriteModifier(sprite, Vector2.zero));
+            return mods;
         };
 
         scanner.onLoaded = (Action<GameItem>)Delegate.Combine(
@@ -59,15 +77,30 @@ internal static class PlantAnalyserMode
             scanner.onOneSecondItemFunc,
             new Action<GameItem, GameInventory, SlotMarker>((s, inventory, slot) => Tick(s)));
 
-        // The legacy target behaviour stays available for now (and for testing)
-        // alongside the toggle: using the analyser on a seed still opens the
-        // detailed plant analyser window.
         scanner.shortDescription = Description;
+    }
+
+    private static void Toggle(GameItem scanner)
+    {
+        AudioManager.Instance.Play3("scanner_activate");
+        if (scanner.IsTag(ToggleTag))
+        {
+            scanner.DisableTag(ToggleTag);
+            active = false;
+        }
+        else
+        {
+            scanner.EnableTag(ToggleTag);
+            active = true;
+        }
+
+        scanner.Validate();
+        TooltipController.InvalidateTooltip();
     }
 
     private static void Loaded(GameItem scanner)
     {
-        Safe("plant analyser load", () =>
+        Safe("load", () =>
         {
             // The saved description overrides the one set when the item was
             // created, so restore the new explanation after loading.
@@ -78,13 +111,13 @@ internal static class PlantAnalyserMode
                 active = true;
             }
 
-            UpdateSprite(scanner);
+            scanner.Validate();
         });
     }
 
     private static void Tick(GameItem scanner)
     {
-        Safe("plant analyser tick", () =>
+        Safe("tick", () =>
         {
             if (GeneralHelper.IsItemOwned(scanner) && scanner.IsTag(ToggleTag))
             {
@@ -93,28 +126,18 @@ internal static class PlantAnalyserMode
         });
     }
 
-    private static void UpdateSprite(GameItem scanner)
+    private static Sprite OnSprite()
     {
-        bool on = scanner.IsTag(ToggleTag);
-        if (on)
+        if (onSprite == null)
         {
-            if (onSpriteState == 0)
+            LoadedMod mod = ModLoader.Mods.Find(m => m.Manifest.ID.Equals(ModEntry.ModId));
+            if (mod != null && mod.Sprites.TryGetValue(IconKey, out Sprite sprite))
             {
-                onSpriteState = RenderHandler.TryLoadFromAtlas("Items/items_hydroponic_plant", "plant_analyser_on") != null
-                    ? 1
-                    : 2;
-            }
-
-            if (onSpriteState == 1)
-            {
-                scanner.SetSpriteAndShape("Items/items_hydroponic_plant", "plant_analyser_on");
-                scanner.Validate();
-                return;
+                onSprite = sprite;
             }
         }
 
-        scanner.SetSpriteAndShape("Items/items_hydroponic_plant", "plant_analyser");
-        scanner.Validate();
+        return onSprite;
     }
 
     private static void Safe(string context, Action action)

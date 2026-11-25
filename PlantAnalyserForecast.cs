@@ -4,16 +4,31 @@ namespace ProductionForecast;
 
 /// <summary>
 /// Adds the plant analyser readout to the tooltip of plant items while the
-/// analyser is toggled on. The health projection mirrors
+/// analyser is toggled on, and appends the overnight growth-score forecast to
+/// the detailed plant analyser window. The health projection mirrors
 /// HydroponicHelper.ContinueGrowing / HandleNutriment / HandleContaminant.
 /// </summary>
 internal static class PlantAnalyserForecast
 {
+    private const string Bullet = "<sprite name=\"info\" tint=1> ";
     private static readonly string[] Contaminants = { "heavy_metal", "chemical_contaminant", "microbe", "organic_waste", "acid", "base" };
 
+    private sealed class PlantState
+    {
+        public int Health;
+        public int After;
+        public bool InHydroponic;
+        public bool HasWater;
+        public bool Powered;
+        public bool Watered;
+        public bool Grows;
+        public int Mineral;
+        public int MineralAfter;
+    }
+
     /// <summary>
-    /// Legacy detailed-window readout, kept while the toggle/tooltip mode is
-    /// being validated. Appends the same overnight health line to body2TMP.
+    /// Detailed plant analyser window: extend the vanilla "Growth score: X%"
+    /// line with the projected value instead of adding a second health line.
     /// </summary>
     internal static void Append(PlantAnalyserUIManager ui)
     {
@@ -28,7 +43,20 @@ internal static class PlantAnalyserForecast
             return;
         }
 
-        ui.body2TMP.text += "\n" + HealthLine(seed);
+        PlantState state = ReadState(seed);
+        if (!state.InHydroponic)
+        {
+            return;
+        }
+
+        if (state.After != state.Health)
+        {
+            ui.body2TMP.text += " -> " + Percent(state.After / 100f) + "%";
+        }
+        else
+        {
+            ui.body2TMP.text += " (unchanged" + StopReason(state) + ")";
+        }
     }
 
     internal static void Render(RichTextBuilder builder, GameItem item)
@@ -43,77 +71,119 @@ internal static class PlantAnalyserForecast
             return;
         }
 
+        PlantState state = ReadState(item);
+
         builder.AddLine(" ", ignoreEmpty: true);
-        builder.AddLine("Plant analysis", ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan, bold: true);
+        builder.AddLine("Plant analysis", ignoreEmpty: true, RenderHandler.ColorPalette.EGreen, bold: true);
 
         int level = HydroponicHelper.GetNutrimentLevel(item);
         int range = HydroponicHelper.GetNutrimentRange(item);
-        builder.AddLine(
-            "- Nutrient range: " + Percent(Math.Max(0, level - range) / 100f) + " - " + Percent((level + range) / 100f),
-            ignoreEmpty: true,
-            RenderHandler.ColorPalette.LightCyan);
-        builder.AddLine(
-            "- Nutrient use: " + (HydroponicHelper.GetMineralUseRate(item) / 1000f).ToString("0.###") + " mL/night",
-            ignoreEmpty: true,
-            RenderHandler.ColorPalette.LightCyan);
-        builder.AddLine(
-            "- Contaminant sensitivity: " + Sensitivity(item),
-            ignoreEmpty: true,
-            RenderHandler.ColorPalette.LightCyan);
+        string rangeText = "Optimal nutriment range: "
+            + Percent(Math.Max(0, level - range) / 100f) + " - "
+            + Percent((level + range) / 100f) + " minerals";
+        if (state.HasWater)
+        {
+            rangeText += " (water: " + Percent(state.Mineral / 100f) + "%";
+            if (state.MineralAfter != state.Mineral)
+            {
+                rangeText += " -> " + Percent(state.MineralAfter / 100f) + "%";
+            }
+
+            rangeText += ")";
+        }
+
+        AddLine(builder, rangeText);
+        AddLine(builder, "Mineral use: " + (HydroponicHelper.GetMineralUseRate(item) / 1000f).ToString("0.###") + " mL / growth stage");
+        AddLine(builder, "Water usage: " + HydroponicHelper.GetWaterUsePerCycle(item) + " mL / day");
+        AddLine(builder, "Contaminant sensitivity: " + Sensitivity(item));
 
         if (item.IsTag(HydroponicHelper.GROWING_TAG))
         {
-            builder.AddLine(
-                "- " + HealthLine(item),
-                ignoreEmpty: true,
-                RenderHandler.ColorPalette.LightCyan);
+            AddLine(builder, "Growth score: " + GrowthText(state));
         }
     }
 
-    private static string HealthLine(GameItem seed)
+    private static void AddLine(RichTextBuilder builder, string text)
     {
-        int health = seed.GetTagReadonly(HydroponicHelper.PLANT_HEALTH_INT).GetInt();
-        string text = "Health: " + Percent(health / 100f);
+        builder.AddLine(Bullet + text, ignoreEmpty: true, RenderHandler.ColorPalette.LightGreen);
+    }
 
-        GameItem hydroponic = HydroponicHelper.GetAssociatedHydroponic(seed);
-        if (hydroponic == null || MachineHydroponic.GetInputSlot(hydroponic)?.childItem != seed)
+    private static string GrowthText(PlantState state)
+    {
+        string text = Percent(state.Health / 100f) + "%";
+        if (!state.InHydroponic)
         {
             return text;
         }
 
+        if (state.After != state.Health)
+        {
+            return text + " -> " + Percent(state.After / 100f) + "% after one night";
+        }
+
+        return text + " (unchanged" + StopReason(state) + ")";
+    }
+
+    private static string StopReason(PlantState state)
+    {
+        if (!state.Powered && !state.Watered)
+        {
+            return " - no power or water";
+        }
+
+        if (!state.Powered)
+        {
+            return " - no power";
+        }
+
+        if (!state.Watered)
+        {
+            return " - no water";
+        }
+
+        return "";
+    }
+
+    private static PlantState ReadState(GameItem seed)
+    {
+        PlantState state = new PlantState
+        {
+            Health = seed.GetTagReadonly(HydroponicHelper.PLANT_HEALTH_INT).GetInt()
+        };
+        state.After = state.Health;
+
+        GameItem hydroponic = HydroponicHelper.GetAssociatedHydroponic(seed);
+        if (hydroponic == null || MachineHydroponic.GetInputSlot(hydroponic)?.childItem != seed)
+        {
+            return state;
+        }
+
+        state.InHydroponic = true;
         int speed = hydroponic.GetTagReadonly(MachineProgressHelper.CURRENT_PROCESSING_SPEED_TAG).GetInt();
         GameItem water = MachineHydroponic.GetWaterSlotItem(hydroponic);
-        bool powered = MachineHelper.CanPower(hydroponic);
-        bool watered = water != null && WaterHelper.GetCurrentCapacityML(water) >= HydroponicHelper.GetWaterUsePerCycle(seed);
-        bool grows = powered && watered && speed > 0;
+        state.HasWater = water != null;
+        state.Powered = MachineHelper.CanPower(hydroponic);
+        state.Watered = water != null && WaterHelper.GetCurrentCapacityML(water) >= HydroponicHelper.GetWaterUsePerCycle(seed);
+        state.Grows = state.Powered && state.Watered && speed > 0;
 
-        int after = grows ? SimulateHealth(seed, water, health, speed) : health;
-        if (after != health)
+        if (water == null)
         {
-            return text + " -> " + Percent(after / 100f) + " after one night";
+            return state;
         }
 
-        if (grows)
+        state.Mineral = WaterHelper.GetContaminantPercentage(water, "mineral");
+        state.MineralAfter = state.Mineral;
+        if (!state.Grows)
         {
-            return text + " (unchanged)";
+            return state;
         }
 
-        if (!powered && !watered)
-        {
-            return text + " (unchanged - no power or water)";
-        }
-
-        if (!powered)
-        {
-            return text + " (unchanged - no power)";
-        }
-
-        if (!watered)
-        {
-            return text + " (unchanged - no water)";
-        }
-
-        return text + " (unchanged)";
+        int waterAmount = WaterHelper.GetContaminantAmount(water, "water");
+        int mineral = WaterHelper.GetContaminantAmount(water, "mineral");
+        int use = HydroponicHelper.GetMineralUseRate(seed);
+        state.After = SimulateHealth(seed, water, state.Health, speed);
+        state.MineralAfter = Percentage(Math.Max(0, mineral - use * speed), waterAmount);
+        return state;
     }
 
     private static int SimulateHealth(GameItem seed, GameItem water, int health, int ticks)

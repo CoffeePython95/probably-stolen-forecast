@@ -124,6 +124,27 @@ internal static class PlantAnalyserTickPatch
     }
 }
 
+// Double-clicking the plant analyser toggles the tooltip mode. The old
+// targeting use stays available from the context menu's Activate action.
+[HarmonyPatch(typeof(ItemMouseDoubleClickHandler), "DoubleClickAction", new Type[] { typeof(GameItem), typeof(Vector2) })]
+internal static class PlantAnalyserDoubleClickPatch
+{
+    [HarmonyPrefix]
+    internal static bool Prefix(GameItem newItem)
+    {
+        if (newItem == null
+            || !string.Equals(newItem.identifier, "plant_analyser", StringComparison.Ordinal)
+            || !newItem.MayToggleSlotItem()
+            || !newItem.CanToggleSlotItem())
+        {
+            return true;
+        }
+
+        newItem.ToggleSlotItem();
+        return false;
+    }
+}
+
 // Widen seed tooltips enough for the plant analyser readout, like the gene
 // scanner widens them for the genetics readout.
 [HarmonyPatch(typeof(PlantGeneticsHelper), "GetTooltipWidth", new Type[] { typeof(GameItem), typeof(int) })]

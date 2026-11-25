@@ -27,11 +27,11 @@ the other machines and to a native version of the Better Scanners conveniences.
 - **Evaporator forecast** — hovering an evaporator shows how much liquid it will
   evaporate overnight and how much it will recover into the distillate, taking
   the installed modules and power into account.
-- **Plant analyser tooltip** — toggle the plant analyser on (like the gene
-  scanner) and every plant tooltip shows its nutrient range and use,
-  contaminant sensitivity, and for a growing plant its health after one night.
-  The classic detailed analysis window still opens when the analyser is used on
-  a seed or a hydroponic.
+- **Plant analyser tooltip** — double-click the plant analyser to toggle its
+  readout in plant tooltips: optimal nutriment range (with the water's mineral
+  content now -> after the night), mineral use, water usage, contaminant
+  sensitivity and the growth score after one night. Right-click and choose
+  Activate to open the classic detailed analysis window.
 - **Composition bars** — the scanner readout can draw the composition as
   three-part bars: the current share in the liquid's colour, the overnight
   change in green (increase) or red (decrease), and the remainder in grey.

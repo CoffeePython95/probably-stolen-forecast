@@ -70,6 +70,11 @@ New-Item -ItemType Directory -Force -Path $dist | Out-Null
 Copy-Item $assembly (Join-Path $dist "Forecast.dll")
 Copy-Item $manifestPath $dist
 
+$textures = Join-Path $root "Textures"
+if (Test-Path $textures) {
+    Copy-Item $textures (Join-Path $dist "Textures") -Recurse
+}
+
 Write-Host "Package: $dist"
 
 if ($Install) {
