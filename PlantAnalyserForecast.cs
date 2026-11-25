@@ -53,24 +53,23 @@ internal static class PlantAnalyserForecast
             ui.contaminantSensitivityTMP.text += ContaminantLimitText(seed);
         }
 
-        if (!seed.IsTag(HydroponicHelper.GROWING_TAG))
-        {
-            // The vanilla window keeps the previous plant's score in body2TMP
-            // when it is opened on a non-growing seed; clear it.
-            if (ui.body2TMP != null)
-            {
-                ui.body2TMP.text = "";
-            }
-
-            return;
-        }
-
         if (ui.body2TMP == null)
         {
             return;
         }
 
         PlantState state = ReadState(seed);
+        if (!seed.IsTag(HydroponicHelper.GROWING_TAG))
+        {
+            // The vanilla window keeps the previous plant's score in body2TMP
+            // when it is opened on a non-growing seed. Replace it with the
+            // first-night prediction when the seed actually sits in a machine.
+            ui.body2TMP.text = state.InHydroponic
+                ? "Growth Score Prediction: " + PredictionText(state)
+                : "";
+            return;
+        }
+
         if (!state.InHydroponic)
         {
             return;
@@ -129,6 +128,10 @@ internal static class PlantAnalyserForecast
         {
             AddLine(builder, TmpIcons.Growth, GrowthColor, "Growth Score: " + GrowthText(state));
         }
+        else if (state.InHydroponic)
+        {
+            AddLine(builder, TmpIcons.Growth, GrowthColor, "Growth Score Prediction: " + PredictionText(state));
+        }
     }
 
     private static void AddLine(RichTextBuilder builder, string icon, string color, string text)
@@ -155,6 +158,17 @@ internal static class PlantAnalyserForecast
         return text + " (unchanged" + StopReason(state) + ")";
     }
 
+    private static string PredictionText(PlantState state)
+    {
+        string text = Percent(state.After / 100f);
+        if (!state.Grows)
+        {
+            text += " (not growing" + StopReason(state) + ")";
+        }
+
+        return text;
+    }
+
     private static string StopReason(PlantState state)
     {
         if (!state.Powered && !state.Watered)
@@ -177,13 +191,18 @@ internal static class PlantAnalyserForecast
 
     private static PlantState ReadState(GameItem seed)
     {
+        bool growing = seed.IsTag(HydroponicHelper.GROWING_TAG);
         PlantState state = new PlantState
         {
-            Health = seed.GetTagReadonly(HydroponicHelper.PLANT_HEALTH_INT).GetInt()
+            Health = growing
+                ? seed.GetTagReadonly(HydroponicHelper.PLANT_HEALTH_INT).GetInt()
+                : HydroponicHelper.GetStartingHealthPercent(seed) * 100
         };
         state.After = state.Health;
 
-        GameItem hydroponic = HydroponicHelper.GetAssociatedHydroponic(seed);
+        GameItem hydroponic = growing
+            ? HydroponicHelper.GetAssociatedHydroponic(seed)
+            : HydroponicForecast.FindHydroponic(seed);
         if (hydroponic == null || MachineHydroponic.GetInputSlot(hydroponic)?.childItem != seed)
         {
             return state;
@@ -191,7 +210,7 @@ internal static class PlantAnalyserForecast
 
         state.InHydroponic = true;
         int speed = hydroponic.GetTagReadonly(MachineProgressHelper.CURRENT_PROCESSING_SPEED_TAG).GetInt();
-        int current = seed.GetTagReadonly(HydroponicHelper.GROWING_PROGRESS_INT).GetInt();
+        int current = growing ? seed.GetTagReadonly(HydroponicHelper.GROWING_PROGRESS_INT).GetInt() : 0;
         int required = seed.GetTagReadonly(HydroponicHelper.REQUIRED_PROGRESS_INT).GetInt();
         GameItem water = MachineHydroponic.GetWaterSlotItem(hydroponic);
         state.HasWater = water != null;
