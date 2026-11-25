@@ -8,14 +8,17 @@ internal static class Settings
 {
     private const string ForecastSection = "Forecasts";
     private const string WaterSection = "Water testing";
+    private const string ScannerSection = "Scanners";
 
     private static ConfigEntry<bool> furnaceForecast;
     private static ConfigEntry<bool> hydroponicForecast;
+    private static ConfigEntry<bool> plantForecast;
     private static ConfigEntry<bool> evaporatorForecast;
     private static ConfigEntry<bool> fridgeForecast;
     private static ConfigEntry<bool> waterTesting;
     private static ConfigEntry<bool> aquascanForecast;
     private static ConfigEntry<bool> scannerBars;
+    private static ConfigEntry<bool> scannerTargets;
 
     internal static void Initialize()
     {
@@ -41,6 +44,13 @@ internal static class Settings
             ForecastSection,
             () => "Evaporator forecast",
             () => "Show how much liquid the evaporator will evaporate overnight and how much it will recover into the distillate, given the current contents, modules and power.");
+
+        plantForecast = config.Define(
+            "plant_forecast",
+            true,
+            ForecastSection,
+            () => "Plant analyser forecast",
+            () => "When the plant analyser is used on a growing plant, show its growth progress and health after one night in the hydroponic.");
 
         fridgeForecast = config.Define(
             "fridge_forecast",
@@ -69,11 +79,20 @@ internal static class Settings
             WaterSection,
             () => "Composition bars",
             () => "Show the scanned liquid composition as bars. The part of the bar that changes overnight is coloured green (good) or red (bad), with a length proportional to the projected change.");
+
+        scannerTargets = config.Define(
+            "scanner_targets",
+            true,
+            ScannerSection,
+            () => "Better scanner targets",
+            () => "Use the aquascan and composition spectrometer on a machine to scan the liquid inside, or on a tap to sample today's tap water. The plant analyser can inspect a plant growing in a hydroponic, and the water scanners can scan wine bottles.");
     }
 
     internal static bool FurnaceForecast => furnaceForecast == null || furnaceForecast.Value;
 
     internal static bool HydroponicForecast => hydroponicForecast == null || hydroponicForecast.Value;
+
+    internal static bool PlantForecast => plantForecast == null || plantForecast.Value;
 
     internal static bool EvaporatorForecast => evaporatorForecast == null || evaporatorForecast.Value;
 
@@ -84,4 +103,6 @@ internal static class Settings
     internal static bool AquascanForecast => aquascanForecast == null || aquascanForecast.Value;
 
     internal static bool ScannerBars => scannerBars == null || scannerBars.Value;
+
+    internal static bool ScannerTargets => scannerTargets == null || scannerTargets.Value;
 }

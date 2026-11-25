@@ -62,6 +62,7 @@ internal static class WaterScannerRefreshPatch
     internal static void Postfix(WaterScannerUIManager __instance)
     {
         PatchGuard.Safe("aquascan forecast", () => WaterScannerForecast.Append(__instance));
+        PatchGuard.Safe("aquascan sample actions", () => ScannerTargets.HideSampleActions(__instance));
     }
 }
 
@@ -74,6 +75,63 @@ internal static class ChemScannerRefreshPatch
     internal static void Postfix(ChemScannerUIManager __instance)
     {
         PatchGuard.Safe("chem scanner forecast", () => WaterScannerForecast.Append(__instance));
+        PatchGuard.Safe("chem scanner sample actions", () => ScannerTargets.HideSampleActions(__instance));
+    }
+}
+
+// Better Scanners conveniences: let the aquascan, composition spectrometer and
+// plant analyser be used on machines/taps/hydroponics instead of only on the
+// exact item. The funcs are combined with the vanilla ones, which are
+// OR-reduced, so targets that already worked at least keep working.
+[HarmonyPatch(typeof(AmenitiesItemDirectory), "AquaScan", new Type[] { })]
+internal static class AquaScanCreatedPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(GameItem __result)
+    {
+        PatchGuard.Safe("aquascan targets", () => ScannerTargets.AttachAquaScan(__result));
+    }
+}
+
+[HarmonyPatch(typeof(MedsItemDirectory), "ChemScanner", new Type[] { })]
+internal static class ChemScannerCreatedPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(GameItem __result)
+    {
+        PatchGuard.Safe("chem scanner targets", () => ScannerTargets.AttachSpectrometer(__result));
+    }
+}
+
+[HarmonyPatch(typeof(HydroponicDirectory), "PlantAnalyser", new Type[] { })]
+internal static class PlantAnalyserCreatedPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(GameItem __result)
+    {
+        PatchGuard.Safe("plant analyser targets", () => ScannerTargets.AttachPlantAnalyser(__result));
+    }
+}
+
+[HarmonyPatch(typeof(WineHelper), "InitWineBottle", new Type[] { typeof(GameItem) })]
+internal static class WineBottleCreatedPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(GameItem item)
+    {
+        PatchGuard.Safe("wine bottle scanner target", () => ScannerTargets.AttachWineBottle(item));
+    }
+}
+
+// Add the overnight plant forecast to the plant analyser after the vanilla
+// readout has been rebuilt each second.
+[HarmonyPatch(typeof(PlantAnalyserUIManager), "Refresh", new Type[] { })]
+internal static class PlantAnalyserRefreshPatch
+{
+    [HarmonyPostfix]
+    internal static void Postfix(PlantAnalyserUIManager __instance)
+    {
+        PatchGuard.Safe("plant analyser forecast", () => PlantAnalyserForecast.Append(__instance));
     }
 }
 
