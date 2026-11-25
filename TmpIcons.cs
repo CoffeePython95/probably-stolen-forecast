@@ -105,7 +105,7 @@ internal static class TmpIcons
 
         TMP_SpriteGlyph glyph = new TMP_SpriteGlyph(
             index,
-            new GlyphMetrics(width, height, 0, 0, width),
+            new GlyphMetrics(width, height, 0, height, width),
             new GlyphRect(x, 0, width, height),
             1f,
             0)
