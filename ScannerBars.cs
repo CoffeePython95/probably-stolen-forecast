@@ -17,13 +17,13 @@ namespace ProductionForecast;
 /// </summary>
 internal static class ScannerBars
 {
-    private const string WaterHex = "5B8FC9";
-    private const string PollutantHex = "A87FC9";
-    private const string IngredientHex = "D6B25E";
-    private const string OtherHex = "B8A98A";
+    private const string WaterHex = "75B6B3";
+    private const string PollutantHex = "D99079";
+    private const string IngredientHex = "AD93C1";
+    private const string OtherHex = "C9BF9A";
     private const string GoodHex = "6BE675";
     private const string BadHex = "FF5A5A";
-    private const string GreyHex = "70707E";
+    private const string GreyHex = "45404F";
 
     private const float TextFontSize = 11f;
     private const float BarFontSize = 15f;
