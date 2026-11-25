@@ -62,7 +62,7 @@ internal static class ScannerTargets
     private static bool TodayTapPurity(out int purity)
     {
         purity = 0;
-        if (StoreStation.Instance == null)
+        if (PlayerStore.Instance == null || StoreStation.Instance == null)
         {
             return false;
         }
@@ -228,6 +228,9 @@ internal static class ScannerTargets
 
         scanner.mayThisTargetItemFunc = (Func<GameItem, GameItem, bool>)Delegate.Combine(
             scanner.mayThisTargetItemFunc,
+            new Func<GameItem, GameItem, bool>(SpectrometerMayTarget));
+        scanner.canThisTargetItemFunc = (Func<GameItem, GameItem, bool>)Delegate.Combine(
+            scanner.canThisTargetItemFunc,
             new Func<GameItem, GameItem, bool>(SpectrometerMayTarget));
         scanner.onItemTargetItemFunc = (Action<GameItem, GameItem>)Delegate.Combine(
             scanner.onItemTargetItemFunc,
