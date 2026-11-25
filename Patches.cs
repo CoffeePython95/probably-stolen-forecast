@@ -233,7 +233,21 @@ internal static class HydroponicTooltipPatch
 }
 
 // Reorder the DNA manipulator tooltip: "Required work" belongs directly under
-// "Progress speed" instead of at the very bottom of the tooltip.
+// "Progress speed" instead of at the very bottom of the tooltip. The generic
+// machinery tooltip's module block is re-added by DnaManipulatorTooltip after
+// the required-work line, so skip it in its original position.
+[HarmonyPatch(typeof(MachineryHelper), "AddTooltipModuleBonus", new Type[] { typeof(RichTextBuilder), typeof(GameItem), typeof(string), typeof(string), typeof(string) })]
+internal static class DnaManipulatorModuleBonusPatch
+{
+    [HarmonyPrefix]
+    internal static bool Prefix(GameItem item)
+    {
+        return item == null
+            || !item.IsTag("DNA_MANIPULATOR_TAG")
+            || DnaManipulatorTooltip.AllowModuleBonus;
+    }
+}
+
 [HarmonyPatch(typeof(MachineDnaManipulator), "CreateMachineTooltip", new Type[] { typeof(RichTextBuilder), typeof(GameItem) })]
 internal static class DnaManipulatorTooltipPatch
 {

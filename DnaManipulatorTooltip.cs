@@ -11,6 +11,8 @@ namespace ProductionForecast;
 /// </summary>
 internal static class DnaManipulatorTooltip
 {
+    internal static bool AllowModuleBonus;
+
     internal static void Render(RichTextBuilder builder, GameItem item)
     {
         bool working = MachineProgressHelper.GetMachineState(item).Equals(MachineProgressHelper.STATE_WORKING);
@@ -23,6 +25,19 @@ internal static class DnaManipulatorTooltip
                 LocHelper.GetLocalizedMechanic("mech_machine_required_work") + " " + plan.progress,
                 ignoreEmpty: true,
                 RenderHandler.ColorPalette.LightGreen);
+        }
+
+        // The generic machinery tooltip normally prints this after progress
+        // speed; move it below Required work so the ordering is:
+        // progress speed, required work, module bonuses.
+        AllowModuleBonus = true;
+        try
+        {
+            MachineryHelper.AddTooltipModuleBonus(builder, item);
+        }
+        finally
+        {
+            AllowModuleBonus = false;
         }
 
         builder.AddLine(" ");
