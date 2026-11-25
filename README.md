@@ -1,8 +1,9 @@
 # Forecast
 
-A **Probably Stolen** mod that adds overnight forecasts to three machines, plus
-water testing. It is based on the ideas of the "Purifier Forecast & Water
-Testing" workshop mod, extended to furnaces, hydroponics and fridges.
+A **Probably Stolen** mod that adds overnight forecasts to furnaces, hydroponics,
+fridges and evaporators, plus water testing and scanner improvements. It is based
+on the ideas of the "Purifier Forecast & Water Testing" workshop mod, extended to
+the other machines and to a native version of the Better Scanners conveniences.
 
 ## Features
 
@@ -23,6 +24,19 @@ Testing" workshop mod, extended to furnaces, hydroponics and fridges.
 - **Aquascan overnight forecast** — scanning water that sits in a hydroponic
   shows how each substance's percentage will change overnight, green when
   improving (pollutants decrease, water/mineral increase) and red otherwise.
+- **Evaporator forecast** — hovering an evaporator shows how much liquid it will
+  evaporate overnight and how much it will recover into the distillate, taking
+  the installed modules and power into account.
+- **Plant analyser forecast** — using the plant analyser on a growing plant shows
+  its growth progress and health after one night in the hydroponic, including
+  whether it will be ready to harvest.
+- **Composition bars** — the scanner readout can draw the composition as
+  three-part bars: the current share in the liquid's colour, the overnight
+  change in green (increase) or red (decrease), and the remainder in grey.
+- **Better scanner targets** — the aquascan and composition spectrometer can be
+  used on a machine to scan the liquid inside, or on a tap to sample today's tap
+  water. The plant analyser can inspect a plant growing in a hydroponic, and the
+  water scanners can scan wine bottles.
 
 ## Build and install
 
@@ -39,9 +53,13 @@ Every feature can be toggled from the mod's settings screen:
 
 - Furnace forecast
 - Hydroponics forecast
+- Plant analyser forecast
+- Evaporator forecast
 - Fridge forecast tag
 - Real mineral content
 - Aquascan overnight forecast
+- Composition bars
+- Better scanner targets
 
 ## Notes
 
