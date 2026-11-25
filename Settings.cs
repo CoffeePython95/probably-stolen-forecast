@@ -50,7 +50,7 @@ internal static class Settings
             true,
             ForecastSection,
             () => "Plant analyser forecast",
-            () => "When the plant analyser is used on a growing plant, show its growth progress and health after one night in the hydroponic.");
+            () => "When the plant analyser is used on a growing plant, show the plant's health after one night in the hydroponic.");
 
         fridgeForecast = config.Define(
             "fridge_forecast",

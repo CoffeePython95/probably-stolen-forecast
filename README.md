@@ -28,8 +28,8 @@ the other machines and to a native version of the Better Scanners conveniences.
   evaporate overnight and how much it will recover into the distillate, taking
   the installed modules and power into account.
 - **Plant analyser forecast** — using the plant analyser on a growing plant shows
-  its growth progress and health after one night in the hydroponic, including
-  whether it will be ready to harvest.
+  its health after one night in the hydroponic, together with how much it will
+  change.
 - **Composition bars** — the scanner readout can draw the composition as
   three-part bars: the current share in the liquid's colour, the overnight
   change in green (increase) or red (decrease), and the remainder in grey.

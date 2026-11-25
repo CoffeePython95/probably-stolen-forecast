@@ -3,9 +3,9 @@ using System;
 namespace ProductionForecast;
 
 /// <summary>
-/// Adds an overnight forecast to the plant analyser: how far the tracked plant
-/// will grow and how its health will change after one night in the hydroponic.
-/// Mirrors HydroponicHelper.ContinueGrowing / HandleNutriment / HandleContaminant.
+/// Adds an overnight health forecast to the plant analyser: the plant's health
+/// after one night in the hydroponic. Health mirrors
+/// HydroponicHelper.ContinueGrowing / HandleNutriment / HandleContaminant.
 /// </summary>
 internal static class PlantAnalyserForecast
 {
@@ -31,8 +31,6 @@ internal static class PlantAnalyserForecast
         }
 
         int speed = hydroponic.GetTagReadonly(MachineProgressHelper.CURRENT_PROCESSING_SPEED_TAG).GetInt();
-        int current = seed.GetTagReadonly(HydroponicHelper.GROWING_PROGRESS_INT).GetInt();
-        int required = seed.GetTagReadonly(HydroponicHelper.REQUIRED_PROGRESS_INT).GetInt();
         int health = seed.GetTagReadonly(HydroponicHelper.PLANT_HEALTH_INT).GetInt();
 
         GameItem water = MachineHydroponic.GetWaterSlotItem(hydroponic);
@@ -40,29 +38,25 @@ internal static class PlantAnalyserForecast
         bool watered = water != null && WaterHelper.GetCurrentCapacityML(water) >= HydroponicHelper.GetWaterUsePerCycle(seed);
         bool grows = powered && watered && speed > 0;
 
-        int after = grows ? Math.Min(current + speed, required) : current;
         int healthAfter = grows ? SimulateHealth(seed, water, health, speed) : health;
 
-        string text = "\nForecast: growth " + current + "/" + required + " -> " + after + "/" + required;
-        if (!powered)
+        string text = "\nAfter one night: " + Percent(healthAfter) + "% health (" + Change(health, healthAfter) + ")";
+        if (healthAfter == health && !grows)
         {
-            text += " (no power)";
-        }
-        else if (!watered)
-        {
-            text += " (no water)";
-        }
-        else if (after >= required)
-        {
-            text += " (harvest overnight)";
-        }
-        else if (speed > 0)
-        {
-            int nights = (required - after + speed - 1) / speed;
-            text += " (harvest in " + nights + " night" + (nights == 1 ? "" : "s") + ")";
+            if (!powered && !watered)
+            {
+                text += " - no power or water";
+            }
+            else if (!powered)
+            {
+                text += " - no power";
+            }
+            else if (!watered)
+            {
+                text += " - no water";
+            }
         }
 
-        text += "\n          health " + (health / 100) + "% -> " + (healthAfter / 100) + "%";
         ui.body2TMP.text += text;
     }
 
@@ -123,6 +117,24 @@ internal static class PlantAnalyserForecast
         }
 
         return (int)Math.Min(1000000L, (long)amount * 10000L / water);
+    }
+
+    private static string Change(int before, int after)
+    {
+        if (after == before)
+        {
+            return "unchanged";
+        }
+
+        float delta = (after - before) / 100f;
+        return delta < 0f
+            ? "down " + (-delta).ToString("0.##") + "%"
+            : "up " + delta.ToString("0.##") + "%";
+    }
+
+    private static string Percent(int health)
+    {
+        return (health / 100f).ToString("0.##");
     }
 
     // Mirrors the tier table inside HydroponicHelper.ApplyContaminantEffect.
