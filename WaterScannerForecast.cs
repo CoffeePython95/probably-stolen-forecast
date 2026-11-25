@@ -58,7 +58,7 @@ internal static class WaterScannerForecast
             || !water.IsTag("LIQUID_CONTAINER_TAG")
             || WaterHelper.IsEmpty(water))
         {
-            ScannerBars.Hide();
+            ScannerBars.Hide(contaminantTMP);
             return;
         }
 
@@ -78,7 +78,7 @@ internal static class WaterScannerForecast
             }
             else
             {
-                ScannerBars.Hide();
+                ScannerBars.Hide(contaminantTMP);
                 RebuildText(contaminantTMP, before, after, machine);
             }
         }

@@ -29,12 +29,21 @@ internal static class ScannerBars
     private const float BarFontSize = 15f;
     private const float ExtraWidth = 10f;
 
-    private static string lastBuilt;
-    private static TextMeshProUGUI sizedText;
-    private static float sizedOriginalFont;
-    private static Vector2 sizedOriginalSize;
-    private static bool sizedOriginalAutoSize;
+    private sealed class ScrollState
+    {
+        public TextMeshProUGUI Text;
+        public float OriginalFontSize;
+        public Vector2 OriginalSize;
+        public bool OriginalAutoSize;
+        public RectTransform Viewport;
+        public ScrollRect Scroll;
+        public Scrollbar Scrollbar;
+        public bool Ready;
+    }
+
+    private static readonly Dictionary<TextMeshProUGUI, ScrollState> scrollStates = new Dictionary<TextMeshProUGUI, ScrollState>();
     private static readonly Dictionary<string, float> widthCache = new Dictionary<string, float>();
+    private static string lastBuilt;
 
     private static float MeasureWidth(TextMeshProUGUI contaminantTMP, string content)
     {
@@ -53,11 +62,6 @@ internal static class ScannerBars
         return width;
     }
 
-    private static RectTransform viewport;
-    private static ScrollRect scroll;
-    private static Scrollbar scrollbar;
-    private static bool scrollReady;
-
     internal static void Render(TextMeshProUGUI contaminantTMP, Dictionary<string, long> before, Dictionary<string, long> after, GameItem machine)
     {
         if (contaminantTMP == null)
@@ -72,13 +76,16 @@ internal static class ScannerBars
 
         contaminantTMP.alignment = TextAlignmentOptions.TopLeft;
 
-        if (sizedText != contaminantTMP)
+        if (!scrollStates.TryGetValue(contaminantTMP, out ScrollState state))
         {
-            RestoreFont();
-            sizedText = contaminantTMP;
-            sizedOriginalFont = contaminantTMP.fontSize;
-            sizedOriginalSize = contaminantTMP.rectTransform.sizeDelta;
-            sizedOriginalAutoSize = contaminantTMP.enableAutoSizing;
+            state = new ScrollState
+            {
+                Text = contaminantTMP,
+                OriginalFontSize = contaminantTMP.fontSize,
+                OriginalSize = contaminantTMP.rectTransform.sizeDelta,
+                OriginalAutoSize = contaminantTMP.enableAutoSizing
+            };
+            scrollStates[contaminantTMP] = state;
         }
 
         // Keep a fixed readable size; with scrolling enabled the content must not
@@ -87,14 +94,14 @@ internal static class ScannerBars
         contaminantTMP.fontSize = TextFontSize;
 
         RectTransform rectTransform = contaminantTMP.rectTransform;
-        if (!scrollReady && rectTransform.sizeDelta.x <= sizedOriginalSize.x)
+        if (!state.Ready && rectTransform.sizeDelta.x <= state.OriginalSize.x)
         {
-            rectTransform.sizeDelta = new Vector2(sizedOriginalSize.x + ExtraWidth, sizedOriginalSize.y);
+            rectTransform.sizeDelta = new Vector2(state.OriginalSize.x + ExtraWidth, state.OriginalSize.y);
         }
 
-        EnsureScroll(contaminantTMP);
+        EnsureScroll(state);
 
-        float lineWidth = ContentWidth(contaminantTMP);
+        float lineWidth = ContentWidth(state);
         if (lineWidth <= 1f)
         {
             lineWidth = 260f;
@@ -103,7 +110,7 @@ internal static class ScannerBars
         string built = Build(contaminantTMP, before, after, lineWidth);
         Vector2 scrollPosition = contaminantTMP.rectTransform.anchoredPosition;
         contaminantTMP.text = built;
-        SizeContent(contaminantTMP);
+        SizeContent(state);
         contaminantTMP.rectTransform.anchoredPosition = scrollPosition;
 
         if (built != lastBuilt)
@@ -113,87 +120,95 @@ internal static class ScannerBars
         }
     }
 
-    internal static void Hide()
+    internal static void Hide(TextMeshProUGUI contaminantTMP)
     {
-        TextMeshProUGUI tmp = sizedText;
-        RestoreFont();
-
-        if (tmp != null)
-        {
-            SizeContent(tmp);
-        }
-    }
-
-    private static float ContentWidth(TextMeshProUGUI contaminantTMP)
-    {
-        if (scrollReady && viewport != null)
-        {
-            return Mathf.Max(40f, viewport.rect.width - 8f);
-        }
-
-        return contaminantTMP.rectTransform.rect.width;
-    }
-
-    private static void SizeContent(TextMeshProUGUI contaminantTMP)
-    {
-        if (!scrollReady || viewport == null || contaminantTMP == null)
+        if (contaminantTMP == null || !scrollStates.TryGetValue(contaminantTMP, out ScrollState state))
         {
             return;
         }
 
-        float width = ContentWidth(contaminantTMP);
-        float height = Mathf.Max(viewport.rect.height, contaminantTMP.preferredHeight + 4f);
-        contaminantTMP.rectTransform.sizeDelta = new Vector2(width, height);
+        contaminantTMP.fontSize = state.OriginalFontSize;
+        contaminantTMP.enableAutoSizing = state.OriginalAutoSize;
+        contaminantTMP.rectTransform.sizeDelta = state.OriginalSize;
+
+        if (state.Ready)
+        {
+            SizeContent(state);
+        }
     }
 
-    private static void EnsureScroll(TextMeshProUGUI contaminantTMP)
+    private static float ContentWidth(ScrollState state)
     {
-        if (scrollReady)
+        if (state.Ready && state.Viewport != null)
+        {
+            return Mathf.Max(40f, state.Viewport.rect.width - 8f);
+        }
+
+        return state.Text.rectTransform.rect.width;
+    }
+
+    private static void SizeContent(ScrollState state)
+    {
+        if (!state.Ready || state.Viewport == null || state.Text == null)
         {
             return;
         }
 
+        float width = ContentWidth(state);
+        float height = Mathf.Max(state.Viewport.rect.height, state.Text.preferredHeight + 4f);
+        state.Text.rectTransform.sizeDelta = new Vector2(width, height);
+    }
+
+    private static void EnsureScroll(ScrollState state)
+    {
+        if (state.Ready)
+        {
+            return;
+        }
+
+        TextMeshProUGUI contaminantTMP = state.Text;
         RectTransform content = contaminantTMP.rectTransform;
         Transform parent = content.parent;
         int sibling = content.GetSiblingIndex();
 
         GameObject viewportObject = new GameObject("ForecastScroll", typeof(RectTransform));
         viewportObject.layer = contaminantTMP.gameObject.layer;
-        viewport = (RectTransform)viewportObject.transform;
-        viewport.SetParent(parent, false);
-        viewport.SetSiblingIndex(sibling);
-        viewport.anchorMin = content.anchorMin;
-        viewport.anchorMax = content.anchorMax;
-        viewport.pivot = content.pivot;
-        viewport.anchoredPosition = content.anchoredPosition;
-        viewport.sizeDelta = content.sizeDelta;
+        state.Viewport = (RectTransform)viewportObject.transform;
+        state.Viewport.SetParent(parent, false);
+        state.Viewport.SetSiblingIndex(sibling);
+        state.Viewport.anchorMin = content.anchorMin;
+        state.Viewport.anchorMax = content.anchorMax;
+        state.Viewport.pivot = content.pivot;
+        state.Viewport.anchoredPosition = content.anchoredPosition;
+        state.Viewport.sizeDelta = content.sizeDelta;
         viewportObject.AddComponent<RectMask2D>();
 
-        content.SetParent(viewport, false);
+        content.SetParent(state.Viewport, false);
         content.anchorMin = new Vector2(0f, 1f);
         content.anchorMax = new Vector2(0f, 1f);
         content.pivot = new Vector2(0f, 1f);
         content.anchoredPosition = Vector2.zero;
 
-        scroll = viewportObject.AddComponent<ScrollRect>();
-        scroll.viewport = viewport;
-        scroll.content = content;
-        scroll.horizontal = false;
-        scroll.vertical = true;
-        scroll.movementType = ScrollRect.MovementType.Clamped;
-        scroll.scrollSensitivity = 18f;
+        state.Scroll = viewportObject.AddComponent<ScrollRect>();
+        state.Scroll.viewport = state.Viewport;
+        state.Scroll.content = content;
+        state.Scroll.horizontal = false;
+        state.Scroll.vertical = true;
+        state.Scroll.movementType = ScrollRect.MovementType.Clamped;
+        state.Scroll.scrollSensitivity = 18f;
 
-        CreateScrollbar(contaminantTMP);
+        CreateScrollbar(state);
 
-        scrollReady = true;
+        state.Ready = true;
     }
 
-    private static void CreateScrollbar(TextMeshProUGUI contaminantTMP)
+    private static void CreateScrollbar(ScrollState state)
     {
+        TextMeshProUGUI contaminantTMP = state.Text;
         GameObject trackObject = new GameObject("ForecastScrollbar", typeof(RectTransform));
         trackObject.layer = contaminantTMP.gameObject.layer;
         RectTransform trackRect = (RectTransform)trackObject.transform;
-        trackRect.SetParent(viewport, false);
+        trackRect.SetParent(state.Viewport, false);
         trackRect.anchorMin = new Vector2(1f, 0f);
         trackRect.anchorMax = new Vector2(1f, 1f);
         trackRect.pivot = new Vector2(1f, 0.5f);
@@ -217,28 +232,15 @@ internal static class ScannerBars
         handle.color = new Color32(150, 148, 168, 255);
         handle.raycastTarget = true;
 
-        scrollbar = trackObject.AddComponent<Scrollbar>();
-        scrollbar.handleRect = handleRect;
-        scrollbar.targetGraphic = handle;
-        scrollbar.direction = Scrollbar.Direction.BottomToTop;
-        scrollbar.size = 0.5f;
+        state.Scrollbar = trackObject.AddComponent<Scrollbar>();
+        state.Scrollbar.handleRect = handleRect;
+        state.Scrollbar.targetGraphic = handle;
+        state.Scrollbar.direction = Scrollbar.Direction.BottomToTop;
+        state.Scrollbar.size = 0.5f;
 
-        scroll.verticalScrollbar = scrollbar;
-        scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
-        scroll.verticalScrollbarSpacing = 0f;
-    }
-
-    private static void RestoreFont()
-    {
-        if (sizedText == null)
-        {
-            return;
-        }
-
-        sizedText.fontSize = sizedOriginalFont;
-        sizedText.enableAutoSizing = sizedOriginalAutoSize;
-        sizedText.rectTransform.sizeDelta = sizedOriginalSize;
-        sizedText = null;
+        state.Scroll.verticalScrollbar = state.Scrollbar;
+        state.Scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+        state.Scroll.verticalScrollbarSpacing = 0f;
     }
 
     private sealed class RowData
