@@ -4,10 +4,9 @@ using System.Collections.Generic;
 namespace ProductionForecast;
 
 /// <summary>
-/// Native equivalents of the Better Scanners conveniences: use the scanners on a
-/// machine (finding the relevant item inside), take a sample from a tap, let the
-/// plant analyser inspect a hydroponic, and allow the water scanners on wine
-/// bottles.
+/// Native equivalents of the Better Scanners conveniences: use the water
+/// scanners on a machine (finding the relevant item inside), take a sample from
+/// a tap, and allow the water scanners on wine bottles.
 /// </summary>
 internal static class ScannerTargets
 {
@@ -27,11 +26,6 @@ internal static class ScannerTargets
     {
         return item != null
             && (item.IsTag("LIQUID_CONTAINER_TAG") || item.IsTag("CHEM_ITEM_TAG") || item.IsTag("CHEMICAL_PRODUCT_TAG"));
-    }
-
-    private static bool IsPlant(GameItem item)
-    {
-        return item != null && item.IsTag("SEED") && !item.IsTag("CONTAINER_TAG");
     }
 
     private static GameItem FindInMachine(GameItem machine, Func<GameItem, bool> accept, Func<GameItem, bool> prefer)
@@ -235,50 +229,6 @@ internal static class ScannerTargets
         scanner.onItemTargetItemFunc = (Action<GameItem, GameItem>)Delegate.Combine(
             scanner.onItemTargetItemFunc,
             new Action<GameItem, GameItem>(SpectrometerTarget));
-    }
-
-    // --- Plant analyser ---
-
-    // Kept for now: using the analyser on a hydroponic scans the plant inside,
-    // in addition to the new toggle/tooltip mode.
-    internal static bool PlantAnalyserMayTarget(GameItem scanner, GameItem target)
-    {
-        if (!Settings.ScannerTargets || !GeneralHelper.IsItemOwned(scanner))
-        {
-            return false;
-        }
-
-        return FindInMachine(target, IsPlant, item => item.IsTag("GROWING_TAG")) != null;
-    }
-
-    internal static void PlantAnalyserTarget(GameItem scanner, GameItem target)
-    {
-        if (!Settings.ScannerTargets)
-        {
-            return;
-        }
-
-        GameItem plant = FindInMachine(target, IsPlant, item => item.IsTag("GROWING_TAG"));
-        if (plant != null)
-        {
-            PlantAnalyserUIManager.Instance.OpenUI(plant);
-            AudioManager.Instance.Play3("scanner_activate");
-        }
-    }
-
-    internal static void AttachPlantAnalyser(GameItem scanner)
-    {
-        if (scanner == null)
-        {
-            return;
-        }
-
-        scanner.mayItemTargetItemFunc = (Func<GameItem, GameItem, bool>)Delegate.Combine(
-            scanner.mayItemTargetItemFunc,
-            new Func<GameItem, GameItem, bool>(PlantAnalyserMayTarget));
-        scanner.onItemTargetItemFunc = (Action<GameItem, GameItem>)Delegate.Combine(
-            scanner.onItemTargetItemFunc,
-            new Action<GameItem, GameItem>(PlantAnalyserTarget));
     }
 
     // --- Wine bottles ---

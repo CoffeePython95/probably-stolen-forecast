@@ -12,7 +12,6 @@ internal static class Settings
 
     private static ConfigEntry<bool> furnaceForecast;
     private static ConfigEntry<bool> hydroponicForecast;
-    private static ConfigEntry<bool> plantForecast;
     private static ConfigEntry<bool> evaporatorForecast;
     private static ConfigEntry<bool> fridgeForecast;
     private static ConfigEntry<bool> waterTesting;
@@ -44,13 +43,6 @@ internal static class Settings
             ForecastSection,
             () => "Evaporator forecast",
             () => "Show how much liquid the evaporator will evaporate overnight and how much it will recover into the distillate, given the current contents, modules and power.");
-
-        plantForecast = config.Define(
-            "plant_forecast",
-            true,
-            ForecastSection,
-            () => "Plant analyser tooltip",
-            () => "Double-click the plant analyser to toggle its readout in plant tooltips. Activate it from the context menu to open the detailed analysis. The tooltip shows the optimal nutriment range (with the water's mineral content now -> after the night), mineral use, water usage, contaminant sensitivity with the maximum safe contaminant percentage, and the growth score after one night.");
 
         fridgeForecast = config.Define(
             "fridge_forecast",
@@ -85,14 +77,12 @@ internal static class Settings
             true,
             ScannerSection,
             () => "Better scanner targets",
-            () => "Use the aquascan and composition spectrometer on a machine to scan the liquid inside, or on a tap to sample today's tap water. The plant analyser can inspect a plant growing in a hydroponic, and the water scanners can scan wine bottles.");
+            () => "Use the aquascan and composition spectrometer on a machine to scan the liquid inside, or on a tap to sample today's tap water. The water scanners can scan wine bottles.");
     }
 
     internal static bool FurnaceForecast => furnaceForecast == null || furnaceForecast.Value;
 
     internal static bool HydroponicForecast => hydroponicForecast == null || hydroponicForecast.Value;
-
-    internal static bool PlantForecast => plantForecast == null || plantForecast.Value;
 
     internal static bool EvaporatorForecast => evaporatorForecast == null || evaporatorForecast.Value;
 

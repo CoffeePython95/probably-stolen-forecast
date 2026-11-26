@@ -45,11 +45,6 @@ internal static class TooltipController
         {
             Safe(builder, item, WaterForecast.Render, "water");
         }
-
-        if (Settings.PlantForecast)
-        {
-            Safe(builder, item, PlantAnalyserForecast.Render, "plant analysis");
-        }
     }
 
     private static void Safe(RichTextBuilder builder, GameItem item, Action<RichTextBuilder, GameItem> render, string name)
