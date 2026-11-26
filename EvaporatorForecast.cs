@@ -40,17 +40,46 @@ internal static class EvaporatorForecast
             return;
         }
 
-        GameItem container = (MachineHelper.GetBodyStorage(evaporator, ContainerIndex) as GameSlotInventory)?.childItem;
-        if (container == null || !MachineEvaporator.CanEvaporateContainer(container))
-        {
-            return;
-        }
-
-        GameItem distillate = (MachineHelper.GetBodyStorage(evaporator, DistillateIndex) as GameSlotInventory)?.childItem;
-
         int perf = MachineryHelper.GetCurrentPerformanceBonus(evaporator);
         int quality = Math.Clamp(MachineryHelper.GetCurrentQualityBonus(evaporator), 0, 100);
         bool solventOnly = HasSolventRecovery(evaporator);
+
+        long maxEvaporation = MaxEvaporation(perf);
+        long maxRecovery = (long)Math.Round(maxEvaporation * (quality / 100.0));
+
+        builder.AddLine(" ", ignoreEmpty: true);
+        builder.AddLine("Forecast", ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan, bold: true);
+        builder.AddLine(
+            "Max recovery: " + WaterScannerUIManager.FormatAmount((int)maxRecovery) + "/night" + (solventOnly ? " (alcohol only)" : ""),
+            ignoreEmpty: true,
+            RenderHandler.ColorPalette.LightGreen);
+        builder.AddLine(
+            (int)maxEvaporation == BaseEvaporationUl
+                ? "At current modules: " + quality + "% quality"
+                : "At current modules: " + WaterScannerUIManager.FormatAmount((int)maxEvaporation) + " evaporation, " + quality + "% quality",
+            ignoreEmpty: true,
+            RenderHandler.ColorPalette.LightCyan);
+
+        GameSlotInventory battery = MachineHelper.GetBatterySlot(evaporator);
+        if (battery == null || battery.childItem == null)
+        {
+            builder.AddLine("- Insert a battery to start evaporating.", ignoreEmpty: true, RenderHandler.ColorPalette.LightOrange);
+            return;
+        }
+
+        if (!MachineHelper.CanPower(evaporator))
+        {
+            builder.AddLine("- Not enough power to evaporate overnight.", ignoreEmpty: true, RenderHandler.ColorPalette.LightRed);
+            return;
+        }
+
+        GameItem container = (MachineHelper.GetBodyStorage(evaporator, ContainerIndex) as GameSlotInventory)?.childItem;
+        GameItem distillate = (MachineHelper.GetBodyStorage(evaporator, DistillateIndex) as GameSlotInventory)?.childItem;
+        if (container == null || !MachineEvaporator.CanEvaporateContainer(container))
+        {
+            builder.AddLine("- Insert a filled liquid container to evaporate.", ignoreEmpty: true, RenderHandler.ColorPalette.LightOrange);
+            return;
+        }
 
         List<LiquidChange> changes = Simulate(container, perf, quality, solventOnly, distillate != null);
         if (changes.Count == 0)
@@ -64,22 +93,6 @@ internal static class EvaporatorForecast
         {
             evaporated += change.Evaporated;
             recovered += change.Recovered;
-        }
-
-        builder.AddLine(" ", ignoreEmpty: true);
-        builder.AddLine("Forecast", ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan, bold: true);
-
-        GameSlotInventory battery = MachineHelper.GetBatterySlot(evaporator);
-        if (battery == null || battery.childItem == null)
-        {
-            builder.AddLine("- Insert a battery to start evaporating.", ignoreEmpty: true, RenderHandler.ColorPalette.LightOrange);
-            return;
-        }
-
-        if (!MachineHelper.CanPower(evaporator))
-        {
-            builder.AddLine("- Not enough power to evaporate overnight.", ignoreEmpty: true, RenderHandler.ColorPalette.LightRed);
-            return;
         }
 
         builder.AddLine(
@@ -109,6 +122,17 @@ internal static class EvaporatorForecast
         {
             builder.AddLine("Solvent recovery module: only alcohol is recovered", ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan);
         }
+    }
+
+    private static long MaxEvaporation(int perf)
+    {
+        double multiplier = 1.0 + perf / 100.0;
+        if (multiplier < 0.0)
+        {
+            multiplier = 0.0;
+        }
+
+        return (long)Math.Round(BaseEvaporationUl * multiplier);
     }
 
     private static bool HasSolventRecovery(GameItem evaporator)
