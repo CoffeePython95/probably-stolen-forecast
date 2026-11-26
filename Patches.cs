@@ -189,6 +189,10 @@ internal static class DnaManipulatorTooltipPatch
             // Build into a scratch builder so a failure cannot leave a partial
             // duplicate section in the tooltip.
             RichTextBuilder reordered = new RichTextBuilder();
+            // The main builder is usually holding a pending newline in
+            // nextBegin; a scratch builder starts without it, so add an
+            // explicit newline or the first line is glued to the previous one.
+            reordered.NextLine();
             DnaManipulatorTooltip.Render(reordered, item);
             builder.Add(reordered);
             return false;
