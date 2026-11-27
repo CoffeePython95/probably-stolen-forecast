@@ -50,13 +50,11 @@ internal static class EvaporatorForecast
         builder.AddLine(" ", ignoreEmpty: true);
         builder.AddLine("Forecast", ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan, bold: true);
         builder.AddLine(
-            "Max recovery: " + WaterScannerUIManager.FormatAmount((int)maxRecovery) + "/night" + (solventOnly ? " (alcohol only)" : ""),
+            "Evaporation cap: " + WaterScannerUIManager.FormatAmount((int)maxEvaporation) + "/night (water + alcohol)",
             ignoreEmpty: true,
             RenderHandler.ColorPalette.LightGreen);
         builder.AddLine(
-            (int)maxEvaporation == BaseEvaporationUl
-                ? "At current modules: " + quality + "% quality"
-                : "At current modules: " + WaterScannerUIManager.FormatAmount((int)maxEvaporation) + " evaporation, " + quality + "% quality",
+            "Max recovery: " + WaterScannerUIManager.FormatAmount((int)maxRecovery) + "/night" + (solventOnly ? " (alcohol only)" : "") + " at " + quality + "% quality",
             ignoreEmpty: true,
             RenderHandler.ColorPalette.LightCyan);
 
