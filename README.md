@@ -1,9 +1,8 @@
 # Forecast
 
 A **Probably Stolen** mod that adds overnight forecasts to furnaces, hydroponics,
-fridges and evaporators, plus water testing and scanner improvements. It is based
-on the ideas of the "Purifier Forecast & Water Testing" workshop mod, extended to
-the other machines and to a native version of the Better Scanners conveniences.
+fridges and evaporators, plus water testing. It is based on the ideas of the
+"Purifier Forecast & Water Testing" workshop mod, extended to the other machines.
 
 ## Features
 
@@ -21,20 +20,13 @@ the other machines and to a native version of the Better Scanners conveniences.
   showing the value change and which tag it will receive overnight
   (`[Forecast] Chilled (+20% value)`). The tag disappears as soon as the item is
   taken out of the fridge.
-- **Aquascan overnight forecast** — scanning water that sits in a hydroponic
-  shows how each substance's percentage will change overnight, green when
-  improving (pollutants decrease, water/mineral increase) and red otherwise.
-- **Evaporator forecast** — hovering an evaporator shows how much liquid it will
-  evaporate overnight and how much it will recover into the distillate, taking
-  the installed modules and power into account.
-- **Composition bars** — the scanner readout can draw the composition as
-  three-part bars: the current share in the liquid's colour, the overnight
-  change in green (increase) or red (decrease), and the remainder in grey.
-- **Better scanner targets** — the aquascan and composition spectrometer can be
-  used on a machine to scan the liquid inside, or on a tap to sample today's tap
-  water. The water scanners can also scan wine bottles.
+- **Evaporator forecast** — hovering an evaporator shows the module-based maximum
+  recovery cap, how much liquid it will evaporate overnight and how much it will
+  recover from the current bottle.
 - **Plant scanner** — the separate **Improved Plant Scanner** mod adds the
   toggleable plant analyser tooltip and growth-score forecast.
+- **Scanner improvements** — the separate **Improved Aquascan & Spectrometer**
+  mod adds the overnight composition forecast, bars and scanner targeting.
 
 ## Build and install
 
@@ -54,9 +46,6 @@ Every feature can be toggled from the mod's settings screen:
 - Evaporator forecast
 - Fridge forecast tag
 - Real mineral content
-- Aquascan overnight forecast
-- Composition bars
-- Better scanner targets
 
 ## Notes
 

@@ -22,7 +22,7 @@ internal static class WaterForecast
         }
 
         bool inHydroponic = HydroponicForecast.FindHydroponic(item) != null;
-        bool inRas = WaterScannerForecast.FindRas(item) != null;
+        bool inRas = FindRas(item) != null;
         if (!inHydroponic && !inRas)
         {
             return;
@@ -64,5 +64,21 @@ internal static class WaterForecast
                 ignoreEmpty: true,
                 RenderHandler.ColorPalette.LightYellow);
         }
+    }
+
+    private static GameItem FindRas(GameItem water)
+    {
+        GameItem parent = water?.parentInventory?.GetParentItem();
+        while (parent != null)
+        {
+            if (parent.IsTag("RAS_TAG"))
+            {
+                return parent;
+            }
+
+            parent = parent.parentInventory?.GetParentItem();
+        }
+
+        return null;
     }
 }

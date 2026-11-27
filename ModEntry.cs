@@ -70,8 +70,6 @@ public sealed class ModEntry : IMod
     {
         try
         {
-            ScannerTargets.ClearSamples();
-
             if (!PlayerStore.HasInstance)
             {
                 return;

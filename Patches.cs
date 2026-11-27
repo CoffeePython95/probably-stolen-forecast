@@ -53,66 +53,6 @@ internal static class FurnaceCreatedPatch
     }
 }
 
-// When the water scanner (aquascan) refreshes, append an overnight forecast for
-// water that is currently inside a hydroponic.
-[HarmonyPatch(typeof(WaterScannerUIManager), "RefreshUI", new Type[] { })]
-internal static class WaterScannerRefreshPatch
-{
-    [HarmonyPostfix]
-    internal static void Postfix(WaterScannerUIManager __instance)
-    {
-        PatchGuard.Safe("aquascan forecast", () => WaterScannerForecast.Append(__instance));
-        PatchGuard.Safe("aquascan sample actions", () => ScannerTargets.HideSampleActions(__instance));
-    }
-}
-
-// The composition spectrometer (chem scanner) shows the same readout for water
-// containers, so it gets the same overnight forecast.
-[HarmonyPatch(typeof(ChemScannerUIManager), "RefreshUI", new Type[] { })]
-internal static class ChemScannerRefreshPatch
-{
-    [HarmonyPostfix]
-    internal static void Postfix(ChemScannerUIManager __instance)
-    {
-        PatchGuard.Safe("chem scanner forecast", () => WaterScannerForecast.Append(__instance));
-        PatchGuard.Safe("chem scanner sample actions", () => ScannerTargets.HideSampleActions(__instance));
-    }
-}
-
-// Better Scanners conveniences: let the aquascan and composition spectrometer
-// be used on machines/taps instead of only on the exact item. The funcs are
-// combined with the vanilla ones, which are OR-reduced, so targets that already
-// worked at least keep working.
-[HarmonyPatch(typeof(AmenitiesItemDirectory), "AquaScan", new Type[] { })]
-internal static class AquaScanCreatedPatch
-{
-    [HarmonyPostfix]
-    internal static void Postfix(GameItem __result)
-    {
-        PatchGuard.Safe("aquascan targets", () => ScannerTargets.AttachAquaScan(__result));
-    }
-}
-
-[HarmonyPatch(typeof(MedsItemDirectory), "ChemScanner", new Type[] { })]
-internal static class ChemScannerCreatedPatch
-{
-    [HarmonyPostfix]
-    internal static void Postfix(GameItem __result)
-    {
-        PatchGuard.Safe("chem scanner targets", () => ScannerTargets.AttachSpectrometer(__result));
-    }
-}
-
-[HarmonyPatch(typeof(WineHelper), "InitWineBottle", new Type[] { typeof(GameItem) })]
-internal static class WineBottleCreatedPatch
-{
-    [HarmonyPostfix]
-    internal static void Postfix(GameItem item)
-    {
-        PatchGuard.Safe("wine bottle scanner target", () => ScannerTargets.AttachWineBottle(item));
-    }
-}
-
 // When a module is added/removed from a machine, its performance/quality/
 // efficiency bonuses change. Force the cached tooltip to re-render so the
 // forecast shown on hover reflects the new module state immediately.

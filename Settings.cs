@@ -8,16 +8,12 @@ internal static class Settings
 {
     private const string ForecastSection = "Forecasts";
     private const string WaterSection = "Water testing";
-    private const string ScannerSection = "Scanners";
 
     private static ConfigEntry<bool> furnaceForecast;
     private static ConfigEntry<bool> hydroponicForecast;
     private static ConfigEntry<bool> evaporatorForecast;
     private static ConfigEntry<bool> fridgeForecast;
     private static ConfigEntry<bool> waterTesting;
-    private static ConfigEntry<bool> aquascanForecast;
-    private static ConfigEntry<bool> scannerBars;
-    private static ConfigEntry<bool> scannerTargets;
 
     internal static void Initialize()
     {
@@ -57,27 +53,6 @@ internal static class Settings
             WaterSection,
             () => "Real mineral content",
             () => "Show the real mineral content of water as a percentage of the water itself (not of the whole container volume), only while it sits in a hydroponic.");
-
-        aquascanForecast = config.Define(
-            "aquascan_forecast",
-            true,
-            WaterSection,
-            () => "Scanner overnight forecast",
-            () => "When the aquascan or the composition spectrometer (chem scanner) is used on water inside a hydroponic, show the projected overnight change of each substance. Green when pollutants decrease or water/mineral increase, red otherwise.");
-
-        scannerBars = config.Define(
-            "scanner_bars",
-            true,
-            WaterSection,
-            () => "Composition bars",
-            () => "Show the scanned liquid composition as bars. The part of the bar that changes overnight is coloured green (good) or red (bad), with a length proportional to the projected change.");
-
-        scannerTargets = config.Define(
-            "scanner_targets",
-            true,
-            ScannerSection,
-            () => "Better scanner targets",
-            () => "Use the aquascan and composition spectrometer on a machine to scan the liquid inside, or on a tap to sample today's tap water. The water scanners can scan wine bottles.");
     }
 
     internal static bool FurnaceForecast => furnaceForecast == null || furnaceForecast.Value;
@@ -89,10 +64,4 @@ internal static class Settings
     internal static bool FridgeForecast => fridgeForecast == null || fridgeForecast.Value;
 
     internal static bool WaterTesting => waterTesting == null || waterTesting.Value;
-
-    internal static bool AquascanForecast => aquascanForecast == null || aquascanForecast.Value;
-
-    internal static bool ScannerBars => scannerBars == null || scannerBars.Value;
-
-    internal static bool ScannerTargets => scannerTargets == null || scannerTargets.Value;
 }
