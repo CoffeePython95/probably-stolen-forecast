@@ -79,6 +79,15 @@ internal static class HydroponicTooltipPatch
             return true;
         }
 
+        GameItem seed = MachineHydroponic.GetInputSlot(item)?.childItem;
+        if (seed != null && !seed.IsTag(HydroponicHelper.GROWING_TAG))
+        {
+            builder.AddLine(
+                LocHelper.GetLocalizedMechanic("mech_machine_required_work") + " " + HydroponicHelper.GetRequiredProgress(seed),
+                ignoreEmpty: true,
+                RenderHandler.ColorPalette.LightGreen);
+        }
+
         if (MachineProgressHelper.GetMachineState(item).Equals(MachineProgressHelper.STATE_WORKING))
         {
             builder.AddLine(LocHelper.GetLocalizedMechanic("mech_hydroponic_tooltip_status", MachineHydroponic.GetGrowStatus(item)), ignoreEmpty: true, RenderHandler.ColorPalette.LightGreen);
