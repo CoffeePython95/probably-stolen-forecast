@@ -13,6 +13,8 @@ namespace ProductionForecast;
 /// displayed category: 145 opens the mid-tier buyers, then 350 (300 for
 /// household goods) opens the top-tier buyers. The readout is red below the
 /// mid tier, yellow in the mid tier, and green once the top tier is reached.
+/// A short note such as "(quality)" explains when a shortcut rather than the
+/// displayed worth reached the bracket.
 /// </summary>
 [HarmonyPatch(typeof(ClienteleUIManager), "RefreshUI", new Type[] { })]
 internal static class ClienteleUIManagerRefreshPatch
@@ -144,7 +146,34 @@ internal static class ClienteleWorthUI
             breakpoint = MidTierValue;
         }
 
-        return "<color=" + color + ">" + total + "/" + breakpoint + "</color>";
+        string note = ShortcutNote(type, total, top);
+        return "<color=" + color + ">" + total + "/" + breakpoint + "</color>" + note;
+    }
+
+    private static string ShortcutNote(string type, int total, int top)
+    {
+        if (type == "WATER" && total < top && IsPureWater(type))
+        {
+            return " (quality)";
+        }
+
+        if (type == "WATER" && total < MidTierValue && IsHighQualityWater(type))
+        {
+            return " (quality)";
+        }
+
+        if (total < MidTierValue && (type == "MODULE" || type == "TOOL"))
+        {
+            return " (" + type.ToLowerInvariant() + ")";
+        }
+
+        if (total < MidTierValue &&
+            CurrentAttractiveness() >= AttractivenessMidTier)
+        {
+            return " (attractiveness)";
+        }
+
+        return "";
     }
 
     private static int GetTotalValue(string type)
@@ -161,17 +190,10 @@ internal static class ClienteleWorthUI
             return true;
         }
 
-        if (type == "WATER")
+        if (type == "WATER" && IsHighQualityWater(type))
         {
-            string quality = ShowcaseHelper.GetMostCommonWaterTypeInDisplay();
-            if (string.Equals(
-                    quality,
-                    WaterFeatureHelper.HIGH_QUALITY_WATER_DISPLAY,
-                    StringComparison.Ordinal))
-            {
-                // High-quality water already reaches the mid-tier buyer.
-                return true;
-            }
+            // High-quality water already reaches the mid-tier buyer.
+            return true;
         }
 
         // Modules and tools already use the mid-tier inventor at any value.
@@ -193,6 +215,20 @@ internal static class ClienteleWorthUI
         return string.Equals(
             quality,
             WaterFeatureHelper.PURE_WATER_DISPLAY,
+            StringComparison.Ordinal);
+    }
+
+    private static bool IsHighQualityWater(string type)
+    {
+        if (type != "WATER")
+        {
+            return false;
+        }
+
+        string quality = ShowcaseHelper.GetMostCommonWaterTypeInDisplay();
+        return string.Equals(
+            quality,
+            WaterFeatureHelper.HIGH_QUALITY_WATER_DISPLAY,
             StringComparison.Ordinal);
     }
 

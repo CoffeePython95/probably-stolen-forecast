@@ -25,7 +25,9 @@ fridges and evaporators, plus water testing. It is based on the ideas of the
   recover from the current bottle.
 - **Clientele buyer values** — the Clientele panel also shows each buyer
   category's current showcase worth and next buyer-tier breakpoint
-  (`current/breakpoint`), coloured red/yellow/green by bracket.
+  (`current/breakpoint`), coloured red/yellow/green by bracket. A short note
+  such as `(quality)`, `(tool)` or `(attractiveness)` explains when a shortcut
+  rather than the displayed worth reached the bracket.
 - **Plant scanner** — the separate **Improved Plant Scanner** mod adds the
   toggleable plant analyser tooltip and growth-score forecast.
 - **Scanner improvements** — the separate **Improved Aquascan & Spectrometer**
