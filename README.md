@@ -23,6 +23,9 @@ fridges and evaporators, plus water testing. It is based on the ideas of the
 - **Evaporator forecast** — hovering an evaporator shows the module-based maximum
   recovery cap, how much liquid it will evaporate overnight and how much it will
   recover from the current bottle.
+- **Clientele buyer values** — the Clientele panel also shows each buyer
+  category's current showcase worth and next buyer-tier breakpoint
+  (`current/breakpoint`), coloured red/yellow/green by bracket.
 - **Plant scanner** — the separate **Improved Plant Scanner** mod adds the
   toggleable plant analyser tooltip and growth-score forecast.
 - **Scanner improvements** — the separate **Improved Aquascan & Spectrometer**
@@ -46,6 +49,7 @@ Every feature can be toggled from the mod's settings screen:
 - Evaporator forecast
 - Fridge forecast tag
 - Real mineral content
+- Buyer category values
 
 ## Notes
 

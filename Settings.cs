@@ -8,12 +8,14 @@ internal static class Settings
 {
     private const string ForecastSection = "Forecasts";
     private const string WaterSection = "Water testing";
+    private const string ClienteleSection = "Clientele";
 
     private static ConfigEntry<bool> furnaceForecast;
     private static ConfigEntry<bool> hydroponicForecast;
     private static ConfigEntry<bool> evaporatorForecast;
     private static ConfigEntry<bool> fridgeForecast;
     private static ConfigEntry<bool> waterTesting;
+    private static ConfigEntry<bool> clienteleValues;
 
     internal static void Initialize()
     {
@@ -53,6 +55,13 @@ internal static class Settings
             WaterSection,
             () => "Real mineral content",
             () => "Show the real mineral content of water as a percentage of the water itself (not of the whole container volume), only while it sits in a hydroponic.");
+
+        clienteleValues = config.Define(
+            "clientele_values",
+            true,
+            ClienteleSection,
+            () => "Buyer category values",
+            () => "In the Clientele panel, show each buyer category's current showcase worth and next buyer-tier breakpoint, coloured red/yellow/green by bracket.");
     }
 
     internal static bool FurnaceForecast => furnaceForecast == null || furnaceForecast.Value;
@@ -64,4 +73,6 @@ internal static class Settings
     internal static bool FridgeForecast => fridgeForecast == null || fridgeForecast.Value;
 
     internal static bool WaterTesting => waterTesting == null || waterTesting.Value;
+
+    internal static bool ClienteleValues => clienteleValues == null || clienteleValues.Value;
 }

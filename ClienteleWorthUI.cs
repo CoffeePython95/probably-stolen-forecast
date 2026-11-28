@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using HarmonyLib;
+
+namespace ProductionForecast;
+
+/// <summary>
+/// Adds the showcase category value and the next buyer-tier breakpoint to
+/// each "- Buyer (Type)" line in the Clientele window.
+///
+/// The game picks the showcase buyer from the total current value of the
+/// displayed category: 145 opens the mid-tier buyers, then 350 (300 for
+/// household goods) opens the top-tier buyers. The readout is red below the
+/// mid tier, yellow in the mid tier, and green once the top tier is reached.
+/// </summary>
+[HarmonyPatch(typeof(ClienteleUIManager), "RefreshUI", new Type[] { })]
+internal static class ClienteleUIManagerRefreshPatch
+{
+    [HarmonyPostfix]
+    private static void Postfix(ClienteleUIManager __instance)
+    {
+        PatchGuard.Safe(
+            "clientele category values",
+            () => ClienteleWorthUI.Apply(__instance));
+    }
+}
+
+internal static class ClienteleWorthUI
+{
+    private const int MidTierValue = 145;
+    private const int TopTierValue = 350;
+    private const int HouseholdTopTierValue = 300;
+    private const int AttractivenessMidTier = 400;
+
+    private const string RedColor = "#D9534F";
+    private const string YellowColor = "#D6B83F";
+    private const string GreenColor = "#55A65A";
+
+    internal static void Apply(ClienteleUIManager manager)
+    {
+        if (!ModEntry.Enabled || !Settings.ClienteleValues ||
+            manager == null || manager.panel == null ||
+            !manager.panel.activeSelf || manager.merchandiseCustomerTMP == null)
+        {
+            return;
+        }
+
+        List<string> types = ShowcaseHelper.GetDisplayCaseType();
+        if (types == null || types.Count == 0)
+        {
+            return;
+        }
+
+        string buyerText = LocHelper.GetLocalizedUI("ui_clientele_buyer");
+        Dictionary<string, string> suffixes =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        for (int i = 0; i < types.Count; i++)
+        {
+            string type = types[i];
+            if (string.IsNullOrEmpty(type) || !IsKnownType(type))
+            {
+                continue;
+            }
+
+            string line = "- " + buyerText + " (" +
+                          TypeHelper.GetTypeDisplayName(type) + ")";
+            suffixes[line] = " " + Format(type, GetTotalValue(type));
+        }
+
+        if (suffixes.Count == 0)
+        {
+            return;
+        }
+
+        string text = manager.merchandiseCustomerTMP.text;
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        string[] lines = text.Split('\n');
+        StringBuilder builder = new StringBuilder(text.Length + 32);
+        bool changed = false;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            string ending = "";
+            if (line.EndsWith("\r", StringComparison.Ordinal))
+            {
+                ending = "\r";
+                line = line.Substring(0, line.Length - 1);
+            }
+
+            if (suffixes.TryGetValue(line, out string suffix))
+            {
+                line += suffix;
+                changed = true;
+            }
+
+            builder.Append(line).Append(ending);
+            if (i < lines.Length - 1)
+            {
+                builder.Append('\n');
+            }
+        }
+
+        if (changed)
+        {
+            manager.merchandiseCustomerTMP.text = builder.ToString();
+        }
+    }
+
+    private static string Format(string type, int total)
+    {
+        if (total < 0)
+        {
+            total = 0;
+        }
+
+        int top = type == "HOUSEHOLD_GOOD"
+            ? HouseholdTopTierValue
+            : TopTierValue;
+        bool topTierUnlocked = total >= top ||
+                               IsPureWater(type);
+        bool midTierUnlocked = topTierUnlocked ||
+                               IsMidTierUnlocked(type, total);
+
+        string color;
+        int breakpoint;
+        if (topTierUnlocked)
+        {
+            color = GreenColor;
+            breakpoint = top;
+        }
+        else if (midTierUnlocked)
+        {
+            color = YellowColor;
+            breakpoint = top;
+        }
+        else
+        {
+            color = RedColor;
+            breakpoint = MidTierValue;
+        }
+
+        return "<color=" + color + ">" + total + "/" + breakpoint + "</color>";
+    }
+
+    private static int GetTotalValue(string type)
+    {
+        // This is the same value the game uses when it chooses the showcase
+        // buyer, so the displayed number and breakpoints stay consistent.
+        return ShowcaseHelper.GetTypeTotalValue(type);
+    }
+
+    private static bool IsMidTierUnlocked(string type, int total)
+    {
+        if (total >= MidTierValue)
+        {
+            return true;
+        }
+
+        if (type == "WATER")
+        {
+            string quality = ShowcaseHelper.GetMostCommonWaterTypeInDisplay();
+            if (string.Equals(
+                    quality,
+                    WaterFeatureHelper.HIGH_QUALITY_WATER_DISPLAY,
+                    StringComparison.Ordinal))
+            {
+                // High-quality water already reaches the mid-tier buyer.
+                return true;
+            }
+        }
+
+        // Modules and tools already use the mid-tier inventor at any value.
+        // A store attractiveness of 400 also unlocks the mid-tier buyer for
+        // the other categories.
+        return type == "MODULE" ||
+               type == "TOOL" ||
+               CurrentAttractiveness() >= AttractivenessMidTier;
+    }
+
+    private static bool IsPureWater(string type)
+    {
+        if (type != "WATER")
+        {
+            return false;
+        }
+
+        string quality = ShowcaseHelper.GetMostCommonWaterTypeInDisplay();
+        return string.Equals(
+            quality,
+            WaterFeatureHelper.PURE_WATER_DISPLAY,
+            StringComparison.Ordinal);
+    }
+
+    private static int CurrentAttractiveness()
+    {
+        try
+        {
+            return PlayerStore.HasInstance
+                ? PlayerStore.Instance.GetCurrentStoreAttractiveness()
+                : 0;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private static bool IsKnownType(string type)
+    {
+        switch (type)
+        {
+            case "FOOD":
+            case "MEDICAL":
+            case "MATERIAL":
+            case "HOUSEHOLD_GOOD":
+            case "SUBSTANCE":
+            case "WEAPON":
+            case "WATER":
+            case "ARMOR":
+            case "TOOL":
+            case "MODULE":
+            case "AMMUNITION":
+            case "ENERGY_CELL":
+                return true;
+            default:
+                return false;
+        }
+    }
+}
