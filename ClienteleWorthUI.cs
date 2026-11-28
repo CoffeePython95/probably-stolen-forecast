@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using HarmonyLib;
+using UnityEngine;
 
 namespace ProductionForecast;
 
@@ -28,6 +29,18 @@ internal static class ClienteleUIManagerRefreshPatch
     }
 }
 
+[HarmonyPatch(typeof(ClienteleUIManager), "Update", new Type[] { })]
+internal static class ClienteleUIManagerUpdatePatch
+{
+    [HarmonyPostfix]
+    private static void Postfix(ClienteleUIManager __instance)
+    {
+        PatchGuard.Safe(
+            "clientele live refresh",
+            () => ClienteleWorthUI.Tick(__instance));
+    }
+}
+
 internal static class ClienteleWorthUI
 {
     private const int MidTierValue = 145;
@@ -38,6 +51,29 @@ internal static class ClienteleWorthUI
     private const string RedColor = "#D9534F";
     private const string YellowColor = "#D6B83F";
     private const string GreenColor = "#55A65A";
+
+    private static float nextLiveRefresh;
+
+    internal static void Tick(ClienteleUIManager manager)
+    {
+        if (!ModEntry.Enabled || !Settings.ClienteleValues ||
+            manager == null || manager.panel == null ||
+            !manager.panel.activeSelf)
+        {
+            nextLiveRefresh = 0f;
+            return;
+        }
+
+        if (Time.unscaledTime < nextLiveRefresh)
+        {
+            return;
+        }
+
+        // Display-case callbacks normally refresh the panel, but quantity and
+        // value changes do not always run them. Keep the open panel current.
+        nextLiveRefresh = Time.unscaledTime + 0.5f;
+        manager.RefreshUI();
+    }
 
     internal static void Apply(ClienteleUIManager manager)
     {
