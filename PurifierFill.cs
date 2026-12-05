@@ -126,10 +126,10 @@ internal static class PurifierFill
     private static readonly FieldInfo[] SiblingFields = new FieldInfo[SiblingFieldNames.Length];
 
     /// <summary>
-    /// The widest of the seven vanilla context-menu rows. Other mods (such as
-    /// Purifier Forecast &amp; Water Testing) widen those rows but skip the
-    /// configure button, so the configure row has to match them explicitly or a
-    /// strip of the window background is left visible on its right.
+    /// The widest of the seven vanilla context-menu rows. Some UI layouts widen
+    /// those rows but skip the configure button, so the configure row has to
+    /// match them explicitly or a strip of the window background is left
+    /// visible on its right.
     /// </summary>
     internal static int GetWidestSiblingButton(ItemContextHandler handler)
     {

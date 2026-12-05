@@ -255,9 +255,9 @@ internal static class ConfigureButtonTextPatch
         button.SetText("Fill with tap water", 10000, color);
         button.GetText().text.ForceMeshUpdate();
 
-        // Keep this row as wide as the other rows. The companion "Purifier
-        // Forecast & Water Testing" mod widens the menu but leaves the
-        // configure row out, which shows a strip of the window background.
+        // Keep this row as wide as the other rows. Some UI configurations
+        // widen the menu but leave the configure row out, which shows a strip
+        // of the window background.
         int widest = PurifierFill.GetWidestSiblingButton(__instance);
         if (widest > button.widthPixels)
         {

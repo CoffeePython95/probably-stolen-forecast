@@ -3,7 +3,7 @@
   <ID>production_forecast</ID>
   <Name>Forecast</Name>
   <Author>PtrkPtrk</Author>
-  <ModVersion>0.1.0</ModVersion>
+  <ModVersion>0.1.1</ModVersion>
   <Description>Adds overnight forecasts to furnaces (ingot quality/quantity), hydroponics (growth, water, thresholds) and fridges (a [forecast] tag showing the tag and value change items will receive). The Clientele panel also shows each buyer category's current showcase worth and next buyer-tier breakpoint, colour-coded by bracket.</Description>
 
   <GameVersions>

@@ -41,7 +41,7 @@ public sealed class ModEntry : IMod
         ModHook.OnGameLoadedNormal += OnGameLoaded;
         ModHook.OnWakingUpLate += OnWakingUp;
         ModHook.OnModConfigApplied += OnConfigApplied;
-        Log.Log("Production Forecast & Water Testing enabled.");
+        Log.Log("Forecast enabled.");
     }
 
     public void OnDisable()
@@ -51,7 +51,7 @@ public sealed class ModEntry : IMod
         ModHook.OnGameLoadedNormal -= OnGameLoaded;
         ModHook.OnWakingUpLate -= OnWakingUp;
         ModHook.OnModConfigApplied -= OnConfigApplied;
-        Log.Log("Production Forecast & Water Testing disabled.");
+        Log.Log("Forecast disabled.");
     }
 
     private static void OnGameLoaded()
