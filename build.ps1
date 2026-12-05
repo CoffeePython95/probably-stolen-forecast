@@ -8,6 +8,37 @@ $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $project = Join-Path $root "ProductionForecast.csproj"
 $manifestPath = Join-Path $root "manifest.xml"
+$readme = Join-Path $root "README.md"
+$license = Join-Path $root "LICENSE"
+$modFolder = "ProductionForecast"
+$releaseName = "Forecast"
+
+if (-not (Test-Path $manifestPath)) {
+    throw "manifest.xml was not found in '$root'."
+}
+if (-not (Test-Path $readme)) {
+    throw "README.md was not found in '$root'."
+}
+if (-not (Test-Path $license)) {
+    throw "LICENSE was not found in '$root'."
+}
+
+[xml]$manifestXml = Get-Content $manifestPath
+[xml]$projectXml = Get-Content $project
+$manifestVersionNode = $manifestXml.SelectSingleNode("/Manifest/ModVersion")
+$projectVersionNode = $projectXml.SelectSingleNode("//Version")
+$manifestVersion = if ($manifestVersionNode) { $manifestVersionNode.InnerText.Trim() } else { "" }
+$projectVersion = if ($projectVersionNode) { $projectVersionNode.InnerText.Trim() } else { "" }
+
+if (-not $manifestVersion) {
+    throw "manifest.xml has no <ModVersion>."
+}
+if (-not $projectVersion) {
+    throw "ProductionForecast.csproj has no <Version>."
+}
+if ($manifestVersion -ne $projectVersion) {
+    throw "Version mismatch: manifest.xml is '$manifestVersion' but ProductionForecast.csproj is '$projectVersion'."
+}
 
 if (-not $GameDir) {
     if ($env:PROBABLY_STOLEN_DIR) {
@@ -50,7 +81,7 @@ if (-not $Dotnet -or -not (Test-Path $Dotnet)) {
     throw "dotnet was not found. Install the .NET 8 SDK or pass -Dotnet `"<path to dotnet.exe>`"."
 }
 
-Write-Host "Building ProductionForecast..."
+Write-Host "Building Forecast..."
 & $Dotnet build $project -c Release --nologo "-p:GameDir=$GameDir"
 if ($LASTEXITCODE -ne 0) {
     throw "dotnet build failed with exit code $LASTEXITCODE."
@@ -61,24 +92,32 @@ if (-not (Test-Path $assembly)) {
     throw "Build succeeded but '$assembly' was not produced."
 }
 
-$dist = Join-Path $root "dist\ProductionForecast"
-if (Test-Path $dist) {
-    Remove-Item $dist -Recurse -Force
+$distRoot = Join-Path $root "dist"
+$dist = Join-Path $distRoot $modFolder
+$archive = Join-Path $distRoot "$releaseName-v$manifestVersion.zip"
+
+if (Test-Path $distRoot) {
+    Remove-Item $distRoot -Recurse -Force
 }
 
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 Copy-Item $assembly (Join-Path $dist "Forecast.dll")
 Copy-Item $manifestPath $dist
+Copy-Item $readme $dist
+Copy-Item $license $dist
 
 $textures = Join-Path $root "Textures"
 if (Test-Path $textures) {
     Copy-Item $textures (Join-Path $dist "Textures") -Recurse
 }
 
+Compress-Archive -Path $dist -DestinationPath $archive -CompressionLevel Optimal
+
 Write-Host "Package: $dist"
+Write-Host "Release archive: $archive"
 
 if ($Install) {
-    $target = Join-Path $GameDir "Mods\ProductionForecast"
+    $target = Join-Path $GameDir "Mods\$modFolder"
     if (Test-Path $target) {
         Remove-Item $target -Recurse -Force
     }

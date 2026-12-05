@@ -34,14 +34,32 @@ fridges and evaporators, plus water testing. It is based on the ideas of the
 - **Scanner improvements** — the separate **Improved Aquascan & Spectrometer**
   mod adds the overnight composition forecast, bars and scanner targeting.
 
-## Build and install
+## Install (players)
+
+1. Go to the [latest release](../../releases/latest).
+2. Download `Forecast-v<version>.zip`.
+3. Extract the `ProductionForecast` folder from the zip into:
+
+   ```text
+   <Steam library>\steamapps\common\Probably Stolen\Mods\
+   ```
+
+4. Start the game, open **Mods**, trust/enable **Forecast**, and restart.
+
+## Build from source
+
+Requirements:
+
+- Probably Stolen installed locally.
+- .NET 8 SDK.
 
 ```powershell
 .\build.ps1 -GameDir "E:\SteamLibrary\steamapps\common\Probably Stolen" -Install
 ```
 
-Then enable and trust the mod in the game's **Mods** screen, and restart the
-game. Pass `-GameDir` if the game is installed elsewhere.
+The build uses the game's own managed assemblies at compile time; no game
+assemblies are redistributed. Pass `-GameDir` if the game is installed
+elsewhere.
 
 ## Settings
 
@@ -59,3 +77,7 @@ Every feature can be toggled from the mod's settings screen:
 - The forecasts replicate the exact overnight logic of the vanilla machines, so
   they match what actually happens after you sleep.
 - Tooltip text is currently hard-coded in English.
+
+## License
+
+[MIT](LICENSE)

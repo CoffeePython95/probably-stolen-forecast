@@ -12,6 +12,12 @@ artifacts/
 
 # Local analysis artifacts
 docs/decompiled/
+docs/internal/
+reference/
+
+# Internal notes
+MODDING.md
+AGENTS.md
 
 # OS/editor noise
 Thumbs.db
