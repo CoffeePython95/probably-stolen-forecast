@@ -183,7 +183,64 @@ internal static class ClienteleWorthUI
         }
 
         string note = ShortcutNote(type, total, top);
-        return "<color=" + color + ">" + total + "/" + breakpoint + "</color>" + note;
+        return "<color=" + color + ">" + total + "/" + breakpoint + "</color>" + note +
+               EventEffectNote(type);
+    }
+
+    private static string EventEffectNote(string type)
+    {
+        if (!Settings.ClienteleEvents || !PlayerStore.HasInstance)
+        {
+            return "";
+        }
+
+        int effect = 0;
+        try
+        {
+            if (StoreStation.Instance == null || StoreStation.Instance.storeEventManager == null)
+            {
+                return "";
+            }
+
+            foreach (StoreEvent storeEvent in StoreStation.Instance.storeEventManager.GetActiveEvents())
+            {
+                if (storeEvent == null || storeEvent.negociationDatas == null)
+                {
+                    continue;
+                }
+
+                foreach (NegociationData data in storeEvent.negociationDatas)
+                {
+                    if (data == null)
+                    {
+                        continue;
+                    }
+
+                    // GetTypeTotalValue counts energy cells as material, so an
+                    // energy-cell event also moves the material buyer value.
+                    if (data.itemType == type ||
+                        (type == "MATERIAL" && data.itemType == "ENERGY_CELL"))
+                    {
+                        effect += data.value;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            return "";
+        }
+
+        if (effect == 0)
+        {
+            return "";
+        }
+
+        // Positive market effects mean a shortage (higher prices), negative
+        // effects mean a surplus.
+        string kind = effect > 0 ? "shortage" : "surplus";
+        string sign = effect > 0 ? "+" : "";
+        return " (" + sign + effect + "% " + kind + ")";
     }
 
     private static string ShortcutNote(string type, int total, int top)

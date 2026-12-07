@@ -8,8 +8,8 @@ namespace ProductionForecast;
 /// <summary>
 /// Adds current event customers to the Clientele panel's expected-buyer
 /// forecast. Event clients are queued by StoreClientManager.GenerateClient
-/// (HandleClientFromEvent), e.g. a Farmer seed buyer during a seed shortage or
-/// a Pharmacist during a medical-supplies shortage.
+/// (HandleClientFromEvent) when the shutter opens, e.g. a Farmer seed buyer
+/// during a seed shortage or a Pharmacist during a medical-supplies shortage.
 /// </summary>
 [HarmonyPatch(typeof(ClienteleUIManager), "RefreshUI", new Type[] { })]
 internal static class ClienteleEventRefreshPatch
@@ -21,43 +21,8 @@ internal static class ClienteleEventRefreshPatch
     }
 }
 
-/// <summary>
-/// Remembers which events already ran their add-customer action today. The
-/// action runs once when the shutter is opened, so afterwards the morning
-/// forecast must not keep promising a customer that has already arrived.
-/// </summary>
-[HarmonyPatch(typeof(StoreClientManager), "HandleClientFromEvent", new Type[] { })]
-internal static class ClienteleEventHandledPatch
-{
-    [HarmonyPostfix]
-    private static void Postfix()
-    {
-        PatchGuard.Safe("clientele event handling", () => ClienteleEventForecast.MarkHandledToday());
-    }
-}
-
 internal static class ClienteleEventForecast
 {
-    private static readonly Dictionary<string, int> handledDays =
-        new Dictionary<string, int>(StringComparer.Ordinal);
-
-    internal static void MarkHandledToday()
-    {
-        if (StoreStation.Instance == null || StoreStation.Instance.storeEventManager == null)
-        {
-            return;
-        }
-
-        int day = StoreStation.Instance.dayCounter;
-        foreach (StoreEvent storeEvent in StoreStation.Instance.storeEventManager.GetActiveEvents())
-        {
-            if (storeEvent != null && !string.IsNullOrEmpty(storeEvent.addClientFromEventActionId))
-            {
-                handledDays[storeEvent.identifier] = day;
-            }
-        }
-    }
-
     internal static void Apply(ClienteleUIManager manager)
     {
         if (!ModEntry.Enabled || !Settings.ClienteleEvents ||
@@ -107,17 +72,17 @@ internal static class ClienteleEventForecast
 
         // Before the shutter is opened the event customers are not queued yet,
         // so list the active events that will add one, with the affected types.
-        // Skip events whose action already ran today.
-        if (StoreStation.Instance != null && StoreStation.Instance.storeEventManager != null)
+        // HandleClientFromEvent runs when the shutter opens, so this forecast
+        // only applies while the store is still in its morning state.
+        if (PlayerStore.Instance.storeState == PlayerStore.StoreState.MORNING &&
+            StoreStation.Instance != null && StoreStation.Instance.storeEventManager != null)
         {
-            int today = StoreStation.Instance.dayCounter;
             foreach (StoreEvent storeEvent in StoreStation.Instance.storeEventManager.GetActiveEvents())
             {
                 if (storeEvent == null
                     || string.IsNullOrEmpty(storeEvent.addClientFromEventActionId)
                     || covered.Contains(storeEvent.identifier)
-                    || !StoreEventActionDict.actions.ContainsKey(storeEvent.addClientFromEventActionId)
-                    || (handledDays.TryGetValue(storeEvent.identifier, out int handledDay) && handledDay == today))
+                    || !StoreEventActionDict.actions.ContainsKey(storeEvent.addClientFromEventActionId))
                 {
                     continue;
                 }
@@ -132,7 +97,7 @@ internal static class ClienteleEventForecast
                 string role = DemandRole(storeEvent);
                 string line = "- " + eventName;
                 line += types.Length > 0
-                    ? " (" + role + ": " + types + ")"
+                    ? " (" + role + "; " + types + ")"
                     : " (" + role + ")";
                 eventLines.Append(line).Append('\n');
             }

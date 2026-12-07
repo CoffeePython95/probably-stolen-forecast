@@ -68,8 +68,8 @@ internal static class Settings
             "clientele_events",
             true,
             ClienteleSection,
-            () => "Event buyer forecast",
-            () => "In the Clientele panel, list the customers added by current events (for example shortage buyers), together with their buying type and event name.");
+            () => "Event forecast",
+            () => "In the Clientele panel, list the customers added by current events (for example shortage buyers) and show event price effects on the buyer category values.");
     }
 
     internal static bool FurnaceForecast => furnaceForecast == null || furnaceForecast.Value;

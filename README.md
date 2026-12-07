@@ -26,11 +26,13 @@ fridges and evaporators, plus water testing.
   category's current showcase worth and next buyer-tier breakpoint
   (`current/breakpoint`), coloured red/yellow/green by bracket. A short note
   such as `(quality)`, `(tool)` or `(attractiveness)` explains when a shortcut
-  rather than the displayed worth reached the bracket. The readout refreshes
-  while the panel is open when the display case contents change.
+  rather than the displayed worth reached the bracket. Active events that move
+  the price of a displayed type add a note such as `(+50% shortage)` or
+  `(-40% surplus)`. The readout refreshes while the panel is open when the
+  display case contents change.
 - **Clientele event buyers** — active events that send a special customer are
   listed in the expected buyers forecast. Before the shutter opens the event is
-  shown with the affected goods (e.g. `Seed Shortage (event buyer: Seed)`);
+  shown with the affected goods (e.g. `Seed Shortage (event buyer; Seed)`);
   once the customer is queued their name and buying type appear instead (e.g.
   `Farmer (Seed) (event: Seed Shortage)`).
 
@@ -71,7 +73,7 @@ Every feature can be toggled from the mod's settings screen:
 - Fridge forecast tag
 - Real mineral content
 - Buyer category values
-- Event buyer forecast
+- Event forecast
 
 ## Notes
 
