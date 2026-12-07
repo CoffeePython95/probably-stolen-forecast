@@ -21,8 +21,43 @@ internal static class ClienteleEventRefreshPatch
     }
 }
 
+/// <summary>
+/// Remembers which events already ran their add-customer action today. The
+/// action runs once when the shutter is opened, so afterwards the morning
+/// forecast must not keep promising a customer that has already arrived.
+/// </summary>
+[HarmonyPatch(typeof(StoreClientManager), "HandleClientFromEvent", new Type[] { })]
+internal static class ClienteleEventHandledPatch
+{
+    [HarmonyPostfix]
+    private static void Postfix()
+    {
+        PatchGuard.Safe("clientele event handling", () => ClienteleEventForecast.MarkHandledToday());
+    }
+}
+
 internal static class ClienteleEventForecast
 {
+    private static readonly Dictionary<string, int> handledDays =
+        new Dictionary<string, int>(StringComparer.Ordinal);
+
+    internal static void MarkHandledToday()
+    {
+        if (StoreStation.Instance == null || StoreStation.Instance.storeEventManager == null)
+        {
+            return;
+        }
+
+        int day = StoreStation.Instance.dayCounter;
+        foreach (StoreEvent storeEvent in StoreStation.Instance.storeEventManager.GetActiveEvents())
+        {
+            if (storeEvent != null && !string.IsNullOrEmpty(storeEvent.addClientFromEventActionId))
+            {
+                handledDays[storeEvent.identifier] = day;
+            }
+        }
+    }
+
     internal static void Apply(ClienteleUIManager manager)
     {
         if (!ModEntry.Enabled || !Settings.ClienteleEvents ||
@@ -33,39 +68,74 @@ internal static class ClienteleEventForecast
             return;
         }
 
+        // Customers that event actions already put in today's queue. These are
+        // the concrete names the player will meet at the counter.
         List<StoreClient> stack = PlayerStore.Instance.storeClientManager.clientStack;
-        if (stack == null || stack.Count == 0)
+        StringBuilder eventLines = new StringBuilder();
+        HashSet<string> covered = new HashSet<string>(StringComparer.Ordinal);
+        if (stack != null)
         {
-            return;
+            foreach (StoreClient client in stack)
+            {
+                if (client == null || string.IsNullOrEmpty(client.eventSourceId))
+                {
+                    continue;
+                }
+
+                covered.Add(client.eventSourceId);
+                string name = string.IsNullOrEmpty(client.displayName)
+                    ? client.identifier
+                    : client.displayName;
+                string types = BuyingTypes(client);
+                string line = "- " + name;
+                if (types.Length > 0)
+                {
+                    line += " (" + types + ")";
+                }
+                else if (!client.IsClientBuying())
+                {
+                    line += " (seller)";
+                }
+
+                string eventName = EventName(client.eventSourceId);
+                line += string.IsNullOrEmpty(eventName)
+                    ? " (event)"
+                    : " (event: " + eventName + ")";
+                eventLines.Append(line).Append('\n');
+            }
         }
 
-        StringBuilder eventLines = new StringBuilder();
-        foreach (StoreClient client in stack)
+        // Before the shutter is opened the event customers are not queued yet,
+        // so list the active events that will add one, with the affected types.
+        // Skip events whose action already ran today.
+        if (StoreStation.Instance != null && StoreStation.Instance.storeEventManager != null)
         {
-            if (client == null || string.IsNullOrEmpty(client.eventSourceId))
+            int today = StoreStation.Instance.dayCounter;
+            foreach (StoreEvent storeEvent in StoreStation.Instance.storeEventManager.GetActiveEvents())
             {
-                continue;
-            }
+                if (storeEvent == null
+                    || string.IsNullOrEmpty(storeEvent.addClientFromEventActionId)
+                    || covered.Contains(storeEvent.identifier)
+                    || !StoreEventActionDict.actions.ContainsKey(storeEvent.addClientFromEventActionId)
+                    || (handledDays.TryGetValue(storeEvent.identifier, out int handledDay) && handledDay == today))
+                {
+                    continue;
+                }
 
-            string name = string.IsNullOrEmpty(client.displayName)
-                ? client.identifier
-                : client.displayName;
-            string types = BuyingTypes(client);
-            string line = "- " + name;
-            if (types.Length > 0)
-            {
-                line += " (" + types + ")";
-            }
-            else if (!client.IsClientBuying())
-            {
-                line += " (seller)";
-            }
+                string eventName = storeEvent.GetDisplayName();
+                if (string.IsNullOrEmpty(eventName))
+                {
+                    eventName = storeEvent.identifier;
+                }
 
-            string eventName = EventName(client.eventSourceId);
-            line += string.IsNullOrEmpty(eventName)
-                ? " (event)"
-                : " (event: " + eventName + ")";
-            eventLines.Append(line).Append('\n');
+                string types = DemandTypes(storeEvent);
+                string role = DemandRole(storeEvent);
+                string line = "- " + eventName;
+                line += types.Length > 0
+                    ? " (" + role + ": " + types + ")"
+                    : " (" + role + ")";
+                eventLines.Append(line).Append('\n');
+            }
         }
 
         if (eventLines.Length == 0)
@@ -100,14 +170,96 @@ internal static class ClienteleEventForecast
                 continue;
             }
 
-            string display = TypeHelper.GetTypeDisplayName(tag);
-            if (!string.IsNullOrEmpty(display) && !names.Contains(display))
+            string display = TypeDisplay(tag);
+            if (display.Length > 0 && !names.Contains(display))
             {
                 names.Add(display);
             }
         }
 
         return string.Join(", ", names.ToArray());
+    }
+
+    private static string DemandTypes(StoreEvent storeEvent)
+    {
+        if (storeEvent.negociationDatas == null || storeEvent.negociationDatas.Count == 0)
+        {
+            return "";
+        }
+
+        List<string> names = new List<string>();
+        foreach (NegociationData data in storeEvent.negociationDatas)
+        {
+            if (data == null || string.IsNullOrEmpty(data.itemType) || data.value == 0)
+            {
+                continue;
+            }
+
+            string display = TypeDisplay(data.itemType);
+            if (display.Length > 0 && !names.Contains(display))
+            {
+                names.Add(display);
+            }
+        }
+
+        if (names.Count > 3)
+        {
+            names.RemoveRange(3, names.Count - 3);
+            names.Add("...");
+        }
+
+        return string.Join(", ", names.ToArray());
+    }
+
+    private static string DemandRole(StoreEvent storeEvent)
+    {
+        bool shortage = false;
+        bool surplus = false;
+        if (storeEvent.negociationDatas != null)
+        {
+            foreach (NegociationData data in storeEvent.negociationDatas)
+            {
+                if (data == null || data.value == 0)
+                {
+                    continue;
+                }
+
+                if (data.value > 0)
+                {
+                    shortage = true;
+                }
+                else
+                {
+                    surplus = true;
+                }
+            }
+        }
+
+        if (shortage && !surplus)
+        {
+            // Positive market effect = shortage, so the event sends a buyer.
+            return "event buyer";
+        }
+
+        if (surplus && !shortage)
+        {
+            // Negative market effect = surplus, so the event sends a seller.
+            return "event seller";
+        }
+
+        return "event customer";
+    }
+
+    private static string TypeDisplay(string type)
+    {
+        try
+        {
+            return TypeHelper.GetTypeDisplayName(type) ?? "";
+        }
+        catch
+        {
+            return "";
+        }
     }
 
     private static string EventName(string sourceId)

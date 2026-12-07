@@ -28,9 +28,11 @@ fridges and evaporators, plus water testing.
   such as `(quality)`, `(tool)` or `(attractiveness)` explains when a shortcut
   rather than the displayed worth reached the bracket. The readout refreshes
   while the panel is open when the display case contents change.
-- **Clientele event buyers** — current events that send a special customer are
-  listed in the expected buyers forecast with the customer's buying type and
-  event name, e.g. `Farmer (Seed) (event: Seed Shortage)`.
+- **Clientele event buyers** — active events that send a special customer are
+  listed in the expected buyers forecast. Before the shutter opens the event is
+  shown with the affected goods (e.g. `Seed Shortage (event buyer: Seed)`);
+  once the customer is queued their name and buying type appear instead (e.g.
+  `Farmer (Seed) (event: Seed Shortage)`).
 
 ## Install (players)
 
