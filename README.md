@@ -28,6 +28,9 @@ fridges and evaporators, plus water testing.
   such as `(quality)`, `(tool)` or `(attractiveness)` explains when a shortcut
   rather than the displayed worth reached the bracket. The readout refreshes
   while the panel is open when the display case contents change.
+- **Clientele event buyers** — current events that send a special customer are
+  listed in the expected buyers forecast with the customer's buying type and
+  event name, e.g. `Farmer (Seed) (event: Seed Shortage)`.
 
 ## Install (players)
 
@@ -66,6 +69,7 @@ Every feature can be toggled from the mod's settings screen:
 - Fridge forecast tag
 - Real mineral content
 - Buyer category values
+- Event buyer forecast
 
 ## Notes
 

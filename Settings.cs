@@ -16,6 +16,7 @@ internal static class Settings
     private static ConfigEntry<bool> fridgeForecast;
     private static ConfigEntry<bool> waterTesting;
     private static ConfigEntry<bool> clienteleValues;
+    private static ConfigEntry<bool> clienteleEvents;
 
     internal static void Initialize()
     {
@@ -62,6 +63,13 @@ internal static class Settings
             ClienteleSection,
             () => "Buyer category values",
             () => "In the Clientele panel, show each buyer category's current showcase worth and next buyer-tier breakpoint, coloured red/yellow/green by bracket.");
+
+        clienteleEvents = config.Define(
+            "clientele_events",
+            true,
+            ClienteleSection,
+            () => "Event buyer forecast",
+            () => "In the Clientele panel, list the customers added by current events (for example shortage buyers), together with their buying type and event name.");
     }
 
     internal static bool FurnaceForecast => furnaceForecast == null || furnaceForecast.Value;
@@ -75,4 +83,6 @@ internal static class Settings
     internal static bool WaterTesting => waterTesting == null || waterTesting.Value;
 
     internal static bool ClienteleValues => clienteleValues == null || clienteleValues.Value;
+
+    internal static bool ClienteleEvents => clienteleEvents == null || clienteleEvents.Value;
 }
