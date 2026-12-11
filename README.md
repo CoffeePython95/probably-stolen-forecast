@@ -24,7 +24,9 @@ fridges and evaporators, plus water testing.
   recover from the current bottle.
 - **Clientele buyer values** — the Clientele panel also shows each buyer
   category's current showcase worth and next buyer-tier breakpoint
-  (`current/breakpoint`), coloured red/yellow/green by bracket. A short note
+  (`current/breakpoint`), coloured red/yellow/green by bracket. The section
+  title shows how many buyers the display case will bring
+  (`Expected Buyers From Displayed Merchandise (2)`). A short note
   such as `(quality)`, `(tool)` or `(attractiveness)` explains when a shortcut
   rather than the displayed worth reached the bracket. Active events that move
   the price of a displayed type add a note such as `(+50% shortage)` or

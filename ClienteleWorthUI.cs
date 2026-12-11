@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using HarmonyLib;
+using TMPro;
 using UnityEngine;
 
 namespace ProductionForecast;
@@ -85,7 +86,14 @@ internal static class ClienteleWorthUI
         }
 
         List<string> types = ShowcaseHelper.GetDisplayCaseType();
-        if (types == null || types.Count == 0)
+        int buyerCount = types != null ? types.Count : 0;
+
+        // The vanilla section title does not say how many buyers the display
+        // case will bring; it only lists one line per buyer category. Keep the
+        // count in the title so the total is visible at a glance.
+        UpdateTitleCount(manager, buyerCount);
+
+        if (buyerCount == 0)
         {
             return;
         }
@@ -146,6 +154,54 @@ internal static class ClienteleWorthUI
         if (changed)
         {
             manager.merchandiseCustomerTMP.text = builder.ToString();
+        }
+    }
+
+    private static void UpdateTitleCount(ClienteleUIManager manager, int count)
+    {
+        Transform titleTransform = manager.panel.transform.Find("MerchBuyerTitleTMP");
+        if (titleTransform == null)
+        {
+            return;
+        }
+
+        TextMeshProUGUI title = titleTransform.GetComponent<TextMeshProUGUI>();
+        if (title == null)
+        {
+            return;
+        }
+
+        string text = title.text;
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        // The localized title ends with the info-icon link. Keep the count
+        // before that link so the vanilla icon stays clickable.
+        int linkIndex = text.IndexOf("<link=", StringComparison.Ordinal);
+        string label = linkIndex >= 0 ? text.Substring(0, linkIndex) : text;
+        string suffix = linkIndex >= 0 ? text.Substring(linkIndex) : "";
+        label = label.TrimEnd();
+
+        // Remove a count added by an earlier refresh so live refreshes do not
+        // stack suffixes like "(2) (2)".
+        int open = label.LastIndexOf(" (", StringComparison.Ordinal);
+        if (open >= 0 && label.EndsWith(")", StringComparison.Ordinal))
+        {
+            string previous = label.Substring(open + 2, label.Length - open - 3);
+            int parsed;
+            if (int.TryParse(previous, out parsed))
+            {
+                label = label.Substring(0, open);
+            }
+        }
+
+        string desired = label + " (" + count + ")" +
+                         (suffix.Length > 0 ? " " + suffix : "");
+        if (title.text != desired)
+        {
+            title.text = desired;
         }
     }
 

@@ -62,7 +62,7 @@ internal static class Settings
             true,
             ClienteleSection,
             () => "Buyer category values",
-            () => "In the Clientele panel, show each buyer category's current showcase worth and next buyer-tier breakpoint, coloured red/yellow/green by bracket.");
+            () => "In the Clientele panel, show each buyer category's current showcase worth and next buyer-tier breakpoint, how many buyers the display case will bring, and the event price effects, all coloured by bracket.");
 
         clienteleEvents = config.Define(
             "clientele_events",
